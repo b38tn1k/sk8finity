@@ -18,7 +18,8 @@ export const names = {
 }
 export type Kind = keyof typeof names
 export const kinds = Object.keys(names) as Kind[]
-export const skies = ['Sunset', 'Midnight', 'Daybreak'] as const
+export const rooftops = ['Sunset', 'Midnight', 'Daybreak'] as const
+export const skies = ['Warehouse', 'Schoolyard', 'Boardwalk', 'Red Rock', ...rooftops] as const
 export type Sky = (typeof skies)[number]
 export type Piece = {
   id: string
@@ -112,8 +113,8 @@ export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a
 export function starter(): Park {
   return {
     version: 1,
-    name: 'Rooftop Run',
-    sky: 'Sunset',
+    name: 'Warehouse 08',
+    sky: 'Warehouse',
     cols: 16,
     rows: 10,
     pieces: [
@@ -157,9 +158,20 @@ export function mini(): Park {
     pieces: [create('quarter'), create('quarter', 8, 0, 2)],
   }
 }
+export const rooftop = (): Park => ({ ...starter(), name: 'Rooftop Run', sky: 'Sunset' })
+
+// The first build autosaved its demo as soon as the page opened. Upgrade only
+// the untouched demo on first visit, never a park loaded from a project file.
+export function restorePark(value: unknown): Park {
+  const park = parsePark(value)
+  if ((value as { editorRevision?: number }).editorRevision || park.name !== 'Rooftop Run') return park
+  const layout = (p: Park) => JSON.stringify({ ...p, pieces: p.pieces.map(({ id, ...rest }) => rest) })
+  return layout(park) === layout(parsePark(rooftop())) ? starter() : park
+}
 export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
 export const presets = [
-  ['Rooftop Run', starter],
+  ['Warehouse 08', starter],
+  ['Rooftop Run', rooftop],
   ['Mini Ramp', mini],
   ['Round Pool', () => bowl(0)],
   ['Capsule Bowl', () => bowl(1)],

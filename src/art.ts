@@ -1,5 +1,4 @@
 import * as T from 'three'
-import type { Sky } from './model'
 
 export function random(seed = 3) {
   return () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296
@@ -149,7 +148,7 @@ const moods = {
 }
 // A seamless pixel panorama follows the camera heading. The low skyline leaves
 // the horizon visible from the elevated editing camera as well as from the floor.
-export function panorama(sky: Sky) {
+export function panorama(sky: keyof typeof moods) {
   const w = 4096,
     h = 1024,
     c = canvas(w, h),
@@ -224,6 +223,9 @@ export function panorama(sky: Sky) {
   }
   c.fillStyle = a[9]
   c.fillRect(0, 860, w, 164)
+  return wrapPanorama(c)
+}
+export function wrapPanorama(c: CanvasRenderingContext2D) {
   const map = texture(c, true)
   map.wrapT = T.ClampToEdgeWrapping
   const mat = new T.ShaderMaterial({

@@ -30,6 +30,13 @@ import {
   Minimize,
   X,
   Monitor,
+  Warehouse,
+  School,
+  TreePalm,
+  Mountain,
+  GitBranch,
+  FileArchive,
+  ArrowUpRight,
   ArrowUp,
   ArrowDown,
   ArrowLeft,
@@ -44,7 +51,7 @@ import {
 import { View } from './view'
 import {
   starter,
-  parsePark,
+  restorePark,
   names,
   palette,
   kinds,
@@ -75,10 +82,19 @@ import './style.css'
 const key = 'sk8finity:park:1'
 function start() {
   try {
-    return parsePark(JSON.parse(localStorage.getItem(key) ?? 'null'))
+    return restorePark(JSON.parse(localStorage.getItem(key) ?? 'null'))
   } catch {
     return starter()
   }
+}
+const skyIcons = {
+  Warehouse,
+  Schoolyard: School,
+  Boardwalk: TreePalm,
+  'Red Rock': Mountain,
+  Sunset,
+  Midnight: Moon,
+  Daybreak: Sun,
 }
 const tools = [
   ['orbit', 'Orbit', Orbit],
@@ -291,7 +307,7 @@ function App() {
   }, [park, selected, draft, mode, grid, retro, board])
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(park))
+      localStorage.setItem(key, JSON.stringify({ ...park, editorRevision: 2 }))
       setSaved(true)
     } catch {
       setSaved(false)
@@ -346,7 +362,7 @@ function App() {
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
   })
-  const SkyIcon = park.sky === 'Sunset' ? Sunset : park.sky === 'Midnight' ? Moon : Sun
+  const SkyIcon = skyIcons[park.sky]
   function pickPiece(q: Piece) {
     setDraft(q)
     setMobile(false)
@@ -479,7 +495,8 @@ function App() {
             <div className="sky">
               <button
                 className="dark skybutton"
-                title="Sky, reference deck and graphics"
+                title="Environment, reference deck and graphics"
+                aria-label={park.sky}
                 aria-expanded={skyOpen}
                 onClick={() => showSky(!skyOpen)}
               >
@@ -489,14 +506,15 @@ function App() {
               </button>
               {skyOpen && (
                 <div className="skymenu dark">
-                  {skies.map((s, i) => {
-                    const Icon = [Sunset, Moon, Sun][i]
+                  {skies.map((s) => {
+                    const Icon = skyIcons[s]
                     return (
                       <button
                         key={s}
                         aria-pressed={s === park.sky}
                         onClick={() => {
                           if (s !== park.sky) commit({ ...park, sky: s })
+                          if (mode === 'top') setMode('orbit')
                           showSky(false)
                         }}
                       >
@@ -822,6 +840,39 @@ function App() {
               <span>{names[kind]}</span>
             </button>
           ))}
+        </div>
+        <div className="credits">
+          <div className="tagline">
+            A vibe-coded{' '}
+            <a
+              href="https://www.youtube.com/watch?v=ra_9zU-mnl8"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Gridfinity
+            </a>{' '}
+            skatepark builder
+            <span className="credit-author">
+              Gridfinity by{' '}
+              <a href="https://zackfreedman.com/" target="_blank" rel="noopener noreferrer">
+                Zack Freedman
+                <ArrowUpRight />
+              </a>
+            </span>
+          </div>
+          <div className="source-links">
+            <a href="https://github.com/b38tn1k/sk8finity" target="_blank" rel="noopener noreferrer">
+              <GitBranch />
+              GitHub
+            </a>
+            <a
+              href="https://github.com/b38tn1k/sk8finity/archive/refs/heads/main.zip"
+              title="Download sk8finity source code"
+            >
+              <FileArchive />
+              Source ZIP
+            </a>
+          </div>
         </div>
       </footer>
       {modal === 'export' && <PrintDialog park={park} piece={picked} close={() => show(null)} />}

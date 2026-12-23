@@ -1,17 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { panorama } from './art'
-import {
-  dispose,
-  fingerboard,
-  ground,
-  lighting,
-  outline,
-  pieceMesh,
-  place,
-  roof,
-  thumbnails,
-} from './meshes'
+import { spot } from './spots'
+import { dispose, fingerboard, ground, lighting, outline, pieceMesh, place, thumbnails } from './meshes'
 import { clamp, fits, PITCH, span, type Mode, type Park, type Piece } from './model'
 
 export type Snapshot = {
@@ -42,11 +32,10 @@ export class View {
   scene = new T.Scene()
   lights = lighting(this.scene)
   controls: OrbitControls
-  sky = panorama('Sunset')
+  environment?: ReturnType<typeof spot>
   objects = new Map<string, T.Group>()
   board?: T.Group
   platform?: T.Group
-  building?: T.Group
   cursor?: T.Group
   ghost?: T.Group
   candidate: Piece | null = null
@@ -110,7 +99,6 @@ export class View {
       },
       { ...opts, passive: false },
     )
-    this.scene.add(this.sky.scene)
     this.controls = new OrbitControls(this.camera, el)
     this.controls.minDistance = 34
     this.controls.maxDistance = 3400
@@ -179,21 +167,15 @@ export class View {
       this.board = next.board ? fingerboard(b) : undefined
       if (this.board) this.scene.add(this.board)
     }
-    if (resize) {
-      if (this.building) dispose(this.building)
-      this.building = roof(b)
-      this.scene.add(this.building)
-    }
-    if (a?.sky !== b.sky) {
-      dispose(this.sky.scene)
-      this.sky.map.dispose()
-      this.sky = panorama(b.sky)
-      this.scene.add(this.sky.scene)
-      const night = b.sky === 'Midnight'
-      this.lights.fill.color.set(night ? '#c4c6ff' : '#fff5f9')
-      this.lights.key.color.set(night ? '#c9b6ff' : b.sky === 'Daybreak' ? '#fffdf5' : '#ffe0bb')
-      this.lights.key.intensity = night ? 1.05 : 2.12
-      this.lights.front.color.set(night ? '#fa96ff' : '#ffe9ef')
+    if (resize || a?.sky !== b.sky || !this.environment) {
+      if (this.environment) dispose(this.environment.root)
+      this.environment = spot(b)
+      this.scene.add(this.environment.root)
+      const lights = this.environment.lights
+      this.lights.fill.color.set(lights.fill)
+      this.lights.key.color.set(lights.key)
+      this.lights.key.intensity = lights.intensity
+      this.lights.front.color.set(lights.front)
     }
     for (const [id, obj] of this.objects) {
       if (!b.pieces.some((p) => p.id === id)) {
@@ -212,9 +194,8 @@ export class View {
       }
       place(obj, p, b)
     }
-    this.sky.scene.visible = next.mode !== 'top'
-    if (this.building) this.building.visible = next.mode !== 'top'
-    this.scene.background = next.mode === 'top' ? new T.Color('#292938') : null
+    this.environment.root.visible = next.mode !== 'top'
+    this.scene.background = new T.Color(next.mode === 'top' ? '#292938' : '#1a1927')
     if (this.cursor) dispose(this.cursor)
     this.cursor = undefined
     const sel = b.pieces.find((p) => p.id === next.selection)
@@ -467,10 +448,7 @@ export class View {
       c.position.z = clamp(c.position.z, 5, 2000)
     }
     if (!this.dirty) return
-    this.sky.scene.position.copy(c.position)
-    const tilt = Math.asin(-c.getWorldDirection(new T.Vector3()).z)
-    this.sky.mat.uniforms.shift.value =
-      this.state.mode === 'fly' ? 0 : clamp(tilt - 0.22, 0, 0.39) * 0.64
+    if (this.state.mode !== 'top') this.environment?.update(c, this.state.mode === 'fly')
     this.renderer.render(this.scene, c)
     this.dirty = false
   }
@@ -480,7 +458,7 @@ export class View {
     this.observer.disconnect()
     this.controls.dispose()
     dispose(this.scene)
-    this.sky.map.dispose()
+    this.environment?.root.removeFromParent()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }

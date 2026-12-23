@@ -1,6 +1,10 @@
 # sk8finity
 
-Build a modular Gridfinity fingerboard park, inspect it from the air or at board height, and print the parts. The app runs in the browser. The generated sky, fonts, textures and geometry kernel ship with the build.
+A vibe-coded Gridfinity skatepark builder for fingerboards. Design a park, fly through it at board height and download printable STLs.
+
+[Open the editor](https://www.sk8finity.com/) · [Download the source ZIP](https://github.com/b38tn1k/sk8finity/archive/refs/heads/main.zip)
+
+[Zack Freedman](https://zackfreedman.com/) created [Gridfinity](https://www.youtube.com/watch?v=ra_9zU-mnl8). The app runs in the browser. The generated sky, fonts, textures and geometry kernel ship with the build.
 
 ## Run locally
 
@@ -23,9 +27,9 @@ The production output is a static site in `dist/`. Vercel uses the Vite settings
 
 ## Build a line
 
-- Click the park name for grid dimensions, six layouts and JSON save/open. A working copy is saved to this browser on this origin. Download a project file to move between localhost, a Vercel domain and your own domain.
+- Click the park name for grid dimensions, seven layouts and JSON save/open. A working copy is saved to this browser on this origin. Download a project file to move between localhost, a Vercel domain and your own domain.
 - Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use matching length, height and coping to join straight quarter pipes and bowl corners.
-- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The sky menu switches the environment, pixel rendering and 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
+- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The sky menu opens on Warehouse by default. Try Schoolyard, Boardwalk, Red Rock or the Sunset, Midnight and Daybreak rooftops. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
 - Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Flight is a free camera with no collision physics.
 - F frames the park. R rotates. D starts a copy. Arrow keys nudge. Delete removes the selection. G toggles the grid. Escape cancels placement. Use Ctrl/Cmd+Z to undo and Shift+Ctrl/Cmd+Z to redo.
 
@@ -42,7 +46,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 ## Source map
 
 - `src/model.ts` defines layouts, shared parametric profiles, collision checks and project validation.
-- `src/view.ts`, `meshes.ts` and `art.ts` render original low-poly geometry, the city panorama and camera controls with Three.js.
+- `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `spots.ts` and `warehouse.ts` build the environments.
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
 

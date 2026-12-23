@@ -1,0 +1,377 @@
+import * as T from 'three'
+import { canvas, random, texture } from './art'
+import type { Park } from './model'
+
+type C = CanvasRenderingContext2D
+function fill(c: C, color: string, x: number, y: number, w: number, h: number) {
+  c.fillStyle = color
+  c.fillRect(x, y, w, h)
+}
+function stencil(c: C, label: string, x: number, y: number, px: number, color: string, limit: number) {
+  c.font = '900 ' + px + 'px Arial, sans-serif'
+  c.textAlign = 'center'
+  c.fillStyle = color
+  c.fillText(label, x, y, limit)
+}
+function stripe(c: C, x: number, y: number, w: number, h: number) {
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  fill(c, '#f3ae42', x, y, w, h)
+  c.transform(1, 0, -0.55, 1, x, y)
+  for (let j = -32; j < w + h; j += 33) fill(c, '#23212c', j, 0, 15, h)
+  c.restore()
+}
+function mural(c: C, x: number, y: number, label: string, variant: number) {
+  const rng = random(x + 41)
+  c.save()
+  c.translate(x, y)
+  c.transform(1, -0.11, -0.16, 1, 0, 0)
+  const colors = variant
+    ? ['#ffaf29', '#fe5250', '#693692', '#4ce3f1']
+    : ['#efff47', '#70e110', '#009784', '#ff467d']
+  for (let i = 0; i < 96; i++) {
+    const a = rng() * Math.PI * 2,
+      s = 0.72 + rng() * 0.5
+    c.fillStyle = i % 3 ? '#17162a' : colors[3]
+    c.beginPath()
+    c.arc(Math.cos(a) * s * 158, Math.sin(a) * s * 57, 1 + rng() ** 3 * 24, 0, 7)
+    c.fill()
+  }
+  for (let i = 0; i < 22; i++)
+    fill(c, i % 2 ? '#17162a' : colors[3], rng() * 274 - 138, 14, 2 + rng() * 6, 22 + rng() * 58)
+  c.textAlign = 'center'
+  c.font = 'italic 1000 123px Arial, sans-serif'
+  c.lineJoin = 'round'
+  for (const [dy, w, color] of [
+    [7, 32, '#121222'],
+    [0, 24, colors[3]],
+    [0, 16, '#17162a'],
+  ] as const) {
+    c.lineWidth = w
+    c.strokeStyle = color
+    c.strokeText(label, 0, 42 + dy, 292)
+  }
+  const grad = c.createLinearGradient(0, -46, 0, 44)
+  grad.addColorStop(0, colors[0])
+  grad.addColorStop(0.6, colors[1])
+  grad.addColorStop(1, colors[2])
+  c.lineWidth = 4
+  c.strokeStyle = '#fff4be'
+  c.strokeText(label, 0, 42, 292)
+  c.fillStyle = grad
+  c.fillText(label, 0, 42, 292)
+  for (const [dx, dy] of [
+    [-115, -44],
+    [68, -49],
+    [98, 38],
+    [-50, 55],
+  ]) {
+    c.fillStyle = '#fff'
+    c.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4,
+        l = i % 2 ? 3 : 16
+      c.lineTo(dx + Math.cos(a) * l, dy + Math.sin(a) * l)
+    }
+    c.fill()
+  }
+  c.restore()
+}
+function factoryWall(side: boolean) {
+  const c = canvas(2048, 768),
+    r = random(side ? 42 : 144)
+  const full = (color: string, x: number, y: number, w: number, h: number) => fill(c, color, x, y, w, h)
+  full('#382d37', 0, 0, 2048, 768)
+  for (let j = 0; j < 49; j++)
+    for (let i = -1; i < 52; i++) {
+      const n = r()
+      full(
+        n < 0.23 ? '#7b4843' : n < 0.45 ? '#804e48' : n < 0.7 ? '#774940' : '#85534b',
+        i * 41 + (j % 2) * 20,
+        j * 16,
+        39,
+        14,
+      )
+    }
+  full('#173844d6', 0, 555, 2048, 213)
+  full('#e4953b', 0, 544, 2048, 7)
+  full('#252031', 0, 730, 2048, 38)
+  for (let j = 0; j < 1300; j++) full('#21192719', r() * 2048, 475 + r() * 285, 1 + r() * 7, r() * 72)
+  for (let i = 0; i < 5; i++) {
+    const x = 410 * i + 24,
+      y = 243
+    if (i === 2 && !side) {
+      // Recessed loading door with roll-up slats and numbered bay.
+      full('#1e1c29', x - 6, 358, 368, 410)
+      full('#49414a', x + 12, 387, 333, 381)
+      for (let k = 0; k < 29; k++) {
+        full('#645761', x + 13, 389 + 13 * k, 330, 3)
+        full('#262435', x + 13, 399 + 13 * k, 330, 3)
+      }
+      stripe(c, x + 10, 737, 335, 22)
+      stencil(c, '08', x + 176, 614, 184, '#d9c29d', 260)
+      full('#262433', x + 30, 295, 296, 58)
+      stencil(c, 'LOADING  BAY', x + 178, 338, 37, '#ffc04e', 263)
+      for (let k = 0; k < 4; k++) full('#171a2a', x + 33 + k * 76, 430, 58, 18)
+      continue
+    }
+    full('#181c27', x - 3, y - 6, 366, 276)
+    const g = c.createLinearGradient(x, y, x + 90, y + 246)
+    g.addColorStop(0, side ? '#60a2b1' : '#ffb65e')
+    g.addColorStop(0.5, side ? '#a5d9d9' : '#fff2b3')
+    g.addColorStop(1, side ? '#6294b4' : '#e8a577')
+    c.fillStyle = g
+    c.fillRect(x + 6, y + 7, 348, 245)
+    for (let k = 0; k < 14; k++) {
+      const h = 12 + r() * 56
+      full('#5042583b', x + 9 + k * 24, y + 253 - h, 26, h)
+    }
+    for (let a = 0; a < 9; a++)
+      for (let b = 0; b < 5; b++) {
+        if (r() < 0.14) full('#38254340', x + 6 + a * 39, y + 7 + b * 49, 39, 49)
+        if (r() < 0.04) full('#fff6c260', x + 6 + a * 39, y + 7 + b * 49, 39, 49)
+      }
+    for (let k = 1; k < 9; k++) full('#342d38', x + 4 + k * 39, y + 4, k % 3 ? 4 : 9, 251)
+    for (let k = 1; k < 5; k++) full('#382f39', x + 5, y + 5 + k * 49, 352, 5)
+    full('#231f30', x - 10, 504, 381, 15)
+    const bloom = c.createRadialGradient(x + 180, 370, 20, x + 180, 370, 245)
+    bloom.addColorStop(0, side ? '#8efaff50' : '#ffc7796b')
+    bloom.addColorStop(1, '#ffb75b00')
+    c.fillStyle = bloom
+    c.fillRect(x - 50, 145, 470, 475)
+  }
+  if (side) {
+    mural(c, 606, 629, 'GO!', 1)
+    mural(c, 1442, 634, 'SK8', 0)
+    for (const x of [45, 876, 1710]) {
+      full('#171a26', x, 570, 275, 124)
+      stencil(c, 'SK8FINITY', x + 138, 659, 72, '#c3fa39', 233)
+    }
+  } else {
+    mural(c, 610, 632, 'SK8', 0)
+    mural(c, 1440, 632, 'GRND', 1)
+    for (const x of [82, 1726]) {
+      full('#181a26', x, 529, 229, 239)
+      full('#495369', x + 12, 545, 205, 223)
+      for (let j = 0; j < 2; j++) full('#1a2836', x + 24 + j * 94, 558, 87, 60)
+      full('#f5c477', x + 22, 655, 183, 6)
+      full('#13a278', x + 70, 506, 92, 33)
+      stencil(c, 'EXIT', x + 116, 531, 24, '#fff', 65)
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = i * 410
+    full('#10152059', x - 23, 0, 56, 768)
+    full('#201e2f', x - 14, 0, 28, 768)
+    full('#524852', x - 9, 0, 6, 767)
+    stripe(c, x - 14, 615, 28, 153)
+    for (let j = 0; j < 9; j++) full('#756061', x - 5, j * 90 + 60, 6, 6)
+  }
+  for (let i = 0; i < 38000; i++)
+    full(r() < 0.6 ? '#271b2524' : '#ffdfb921', r() * 2048, r() * 768, 1 + r() * 4, 1 + r() * 3)
+  const shade = c.createLinearGradient(0, 0, 0, 768)
+  shade.addColorStop(0, '#080b18cc')
+  shade.addColorStop(0.45, '#080b1800')
+  shade.addColorStop(0.84, '#0a0d1900')
+  shade.addColorStop(1, '#0b0a19a3')
+  c.fillStyle = shade
+  c.fillRect(0, 0, 2048, 768)
+  for (const y of [98, 111, 178, 198]) {
+    full('#1e1f2b', 0, y, 2048, 10)
+    full(y === 111 ? '#bc4835' : '#67616a', 0, y, 2048, 4)
+  }
+  return texture(c, true)
+}
+function slab(outer = false) {
+  const c = canvas(1024, 1024),
+    r = random(123)
+  fill(c, '#45414c', 0, 0, 1024, 1024)
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 8; j++) {
+      fill(c, r() > 0.48 ? '#665d62' : '#635d65', i * 128, j * 128, 126, 126)
+    }
+  for (let i = 0; i < 69000; i++)
+    fill(c, r() < 0.55 ? '#211b2f24' : '#e9d7c122', r() * 1024, r() * 1024, r() * 5, 2)
+  for (let i = 0; i < 110; i++) {
+    c.beginPath()
+    c.strokeStyle = '#1b172721'
+    c.lineWidth = 2 + r() * 5
+    c.arc(r() * 1024, r() * 1024, 18 + r() * 65, r() * 2, 3 + r() * 3)
+    c.stroke()
+  }
+  if (outer) return texture(c, true)
+  for (let i = 0; i < 4; i++) {
+    c.save()
+    c.translate(512, 512)
+    c.rotate((i * Math.PI) / 2)
+    fill(c, '#eda944b5', -448, -429, 896, 4)
+    for (let j = 0; j < 25; j++) fill(c, '#f6cb7c8a', -439 + j * 36, -444, 17, 4)
+    c.restore()
+  }
+  // Broken patches of warm light across the concrete apron.
+  c.save()
+  c.transform(1, 0, -0.34, 1, 105, 0)
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 7; j++)
+      for (let k = 0; k < 4; k++) fill(c, '#ffd9923a', i * 196 + j * 23 + 10, k * 45 + 12, 20, 41)
+  c.restore()
+  return texture(c, true)
+}
+function ceilingMap() {
+  const c = canvas(512, 512)
+  fill(c, '#302e40', 0, 0, 512, 512)
+  for (let j = 0; j < 64; j++) fill(c, '#423d51', 0, j * 8, 512, 3)
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 8; j++) fill(c, '#a8c3cc', i * 23 + 14, j * 24 + 63, 20, 21)
+  fill(c, '#191826', 256, 0, 14, 512)
+  const t = texture(c, true)
+  t.repeat.set(4, 3)
+  return t
+}
+
+type V = [number, number, number]
+function beam(g: T.Group, a: V, b: V, size: number, color: string) {
+  const start = new T.Vector3(...a),
+    delta = new T.Vector3(...b).sub(start)
+  const obj = new T.Mesh(
+    new T.BoxGeometry(size, size, delta.length()),
+    new T.MeshBasicMaterial({ color }),
+  )
+  obj.position.copy(start.addScaledVector(delta, 0.5))
+  obj.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), delta.normalize())
+  g.add(obj)
+}
+function panel(g: T.Group, map: T.Texture, w: number, h: number) {
+  const plane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }))
+  g.add(plane)
+  return plane
+}
+export function warehouse(park: Park) {
+  const root = new T.Group()
+  const scale = Math.max(0.68, park.cols / 16, park.rows / 12)
+  const x = park.cols * 21 + 172 * scale,
+    y = park.rows * 21 + 143 * scale,
+    h = 389 * scale
+  const floor = panel(root, slab(), x * 2, y * 2)
+  floor.position.z = -16
+  const apronMap = slab(true)
+  apronMap.repeat.set(9, 9)
+  const apron = panel(root, apronMap, x * 18, y * 18)
+  apron.material.color.set('#a29aac')
+  apron.position.z = -16.5
+  const roof = new T.Group()
+  const ceiling = panel(roof, ceilingMap(), x * 2, y * 2)
+  ceiling.rotation.x = Math.PI
+  ceiling.position.z = h - 16
+  const walls: T.Group[] = []
+  const maps = [factoryWall(false), factoryWall(true)]
+  for (let i = 0; i < 4; i++) {
+    const wall = new T.Group(),
+      width = i % 2 ? y : x,
+      depth = i % 2 ? x : y
+    const art = panel(wall, maps[i % 2], width * 2, h)
+    art.position.set(0, 0, h / 2 - 16)
+    art.rotation.x = Math.PI / 2
+    wall.rotation.z = (i * Math.PI) / 2
+    wall.position.set(-Math.sin(wall.rotation.z) * depth, Math.cos(wall.rotation.z) * depth, 0)
+    for (const frac of [0.32, 0.7, 0.95]) {
+      const level = frac * h - 16
+      if (i % 2 === 0 && frac === 0.32) {
+        for (const s of [-1, 1])
+          beam(wall, [s * width, -4, level], [s * width * 0.2, -4, level], 6 * scale, '#282638')
+      } else beam(wall, [-width, -4, level], [width, -4, level], 6 * scale, '#282638')
+    }
+    for (let j = 1; j < 5; j++) {
+      const u = (j * 0.4 - 1) * width
+      beam(wall, [u, -5, -16], [u, -5, h - 16], 10 * scale, '#332d38')
+      beam(wall, [u, -11, -16], [u, -11, h - 16], 3 * scale, '#65505a')
+      beam(wall, [u, -9, 0], [u, -9, 50 * scale], 12 * scale, '#d99135')
+      for (const dz of [1, 20, 39])
+        beam(wall, [u, -10, dz * scale], [u, -10, (dz + 7) * scale], 13 * scale, '#23202d')
+    }
+    for (const t of [-0.79, 0.04, 0.76]) {
+      const u = t * width
+      beam(wall, [u - 33 * scale, -8, h * 0.665], [u + 33 * scale, -8, h * 0.665], 7 * scale, '#26263a')
+      beam(
+        wall,
+        [u - 29 * scale, -11, h * 0.658],
+        [u + 29 * scale, -11, h * 0.658],
+        4 * scale,
+        '#fff3c9',
+      )
+    }
+    // Low stacks of shipping crates stay clear of the print footprint.
+    for (const [u, v] of [
+      [-0.8, 1],
+      [-0.702, 1],
+      [-0.799, 2],
+      [0.72, 1],
+    ]) {
+      const a = 34 * scale,
+        z = (v - 0.5) * a - 16
+      const crate = new T.Mesh(
+        new T.BoxGeometry(a, a, a),
+        new T.MeshStandardMaterial({ color: v === 1 ? '#98623e' : '#b88049' }),
+      )
+      crate.position.set(u * width, -a * 0.8, z)
+      wall.add(crate)
+      for (const s of [-1, 1])
+        beam(
+          wall,
+          [u * width + a * 0.4 * s, -a * 1.32, z - a * 0.48],
+          [u * width - a * 0.4 * s, -a * 1.32, z + a * 0.48],
+          3.4 * scale,
+          '#513a37',
+        )
+    }
+    root.add(wall)
+    walls.push(wall)
+  }
+  for (let i = 0; i < 5; i++) {
+    const v = y * (i - 2) * 0.44
+    for (const z of [h - 24, h - 71 * scale]) beam(roof, [-x, v, z], [x, v, z], 8 * scale, '#1a1c2a')
+    for (let j = 0; j < 14; j++)
+      beam(
+        roof,
+        [(j / 7 - 1) * x, v, h - (j % 2 ? 71 : 25) * scale],
+        [((j + 1) / 7 - 1) * x, v, h - (j % 2 ? 25 : 71) * scale],
+        4 * scale,
+        '#29283a',
+      )
+    if (i % 2)
+      for (const u of [-x * 0.62, 0, x * 0.62]) {
+        beam(roof, [u, v, h - 67 * scale], [u, v, h - 121 * scale], 2 * scale, '#20202d')
+        const lamp = new T.Mesh(
+          new T.CylinderGeometry(8 * scale, 23 * scale, 15 * scale, 8),
+          new T.MeshBasicMaterial({ color: '#262534' }),
+        )
+        lamp.rotation.x = Math.PI / 2
+        lamp.position.set(u, v, h - 119 * scale)
+        roof.add(lamp)
+        const bulb = new T.Mesh(
+          new T.SphereGeometry(15 * scale, 10, 6),
+          new T.MeshBasicMaterial({ color: '#fff2c4' }),
+        )
+        bulb.position.set(u, v, h - 126 * scale)
+        bulb.scale.z = 0.32
+        roof.add(bulb)
+      }
+  }
+  root.add(roof)
+  return {
+    root,
+    update(camera: T.PerspectiveCamera, fly: boolean) {
+      const pos = camera.position
+      if (fly) {
+        pos.x = T.MathUtils.clamp(pos.x, 24 - x, x - 24)
+        pos.y = T.MathUtils.clamp(pos.y, 24 - y, y - 24)
+        pos.z = T.MathUtils.clamp(pos.z, 5, h - 36)
+      }
+      // Cut away only the faces between an outside editing camera and the park.
+      roof.visible = pos.z < h - 22
+      walls.forEach((wall, i) => (wall.visible = wall.position.dot(pos) < (i % 2 ? x : y) ** 2 - 1))
+    },
+  }
+}
