@@ -47,7 +47,7 @@ The optional Vercel function `api/radio.mjs` reads only that folder and keeps st
 - **Save** (Ctrl/Cmd+S) downloads a `.sk8.json` file. **Open** (Ctrl/Cmd+O) restores a project, including the `park.sk8.json` inside a print kit. The editor also saves a working copy in this browser. Files stay on your device.
 - Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use matching length, height and coping to join straight quarter pipes and bowl corners.
 - Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The sky menu opens on Warehouse by default. Try Schoolyard, Boardwalk, Red Rock or the Sunset, Midnight and Daybreak rooftops. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
-- Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Flight is a free camera with no collision physics.
+- Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Orbit and Fly stay above the deck and surrounding ground. The free camera can still pass through ramps and props.
 - F frames the park. R rotates. D starts a copy. Arrow keys nudge. Delete removes the selection. G toggles the grid. Escape cancels placement. Use Ctrl/Cmd+Z to undo and Shift+Ctrl/Cmd+Z to redo.
 
 ## Print
@@ -72,7 +72,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 
 - `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` supplies the rail and coping profiles to both the preview and the STL generator.
 - `src/park-dialog.tsx` and `src/park-setup.ts` provide the interactive board preview, sizing and starter layouts. `src/hazards.ts` shares the new obstacle geometry between Three.js and the print worker.
-- `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `spots.ts` and `warehouse.ts` build the environments.
+- `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `navigation.ts` bounds the camera. `spots.ts`, `surround.ts` and `warehouse.ts` build the environments.
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
 

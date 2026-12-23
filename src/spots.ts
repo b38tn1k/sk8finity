@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { canvas, random, texture, wrapPanorama, panorama } from './art'
 import { roof } from './meshes'
+import { surround } from './surround'
 import { warehouse } from './warehouse'
 import type { Park, Sky } from './model'
 type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard'
@@ -459,7 +460,8 @@ export function spot(park: Park) {
   const outdoor = sky === 'Boardwalk' || sky === 'Schoolyard' || sky === 'Red Rock'
   const bg = outdoor ? outdoors(sky) : panorama(sky)
   const set = outdoor ? court(park, sky) : { root: roof(park), update: () => {} }
-  root.add(bg.scene, set.root)
+  const floor = surround(sky, park.cols * 21 + (outdoor ? 96 : 80), park.rows * 21 + (outdoor ? 90 : 77))
+  root.add(bg.scene, floor, set.root)
   root.addEventListener('removed', () => bg.map.dispose())
   return {
     root,

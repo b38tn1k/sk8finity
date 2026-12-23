@@ -257,8 +257,10 @@ export function warehouse(park: Park) {
   const floor = panel(root, slab(), x * 2, y * 2)
   floor.position.z = -16
   const apronMap = slab(true)
-  apronMap.repeat.set(9, 9)
-  const apron = panel(root, apronMap, x * 18, y * 18)
+  // Continue the same concrete grid beyond the cutaway walls at full zoom.
+  const repeats = Math.ceil(32000 / Math.min(x, y)) * 2 + 1
+  apronMap.repeat.set(repeats, repeats)
+  const apron = panel(root, apronMap, x * 2 * repeats, y * 2 * repeats)
   apron.material.color.set('#a29aac')
   apron.position.z = -16.5
   const roof = new T.Group()

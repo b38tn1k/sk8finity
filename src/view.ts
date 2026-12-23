@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { spot } from './spots'
+import { constrainView } from './navigation'
 import { dispose, fingerboard, ground, lighting, outline, pieceMesh, place, thumbnails } from './meshes'
 import { clamp, fits, PITCH, span, type Mode, type Park, type Piece } from './model'
 
@@ -241,7 +242,6 @@ export class View {
     ctrl.enableRotate = !top
     ctrl.mouseButtons.LEFT = top ? T.MOUSE.PAN : T.MOUSE.ROTATE
     c.fov = fly ? 70 : top ? 17 : 42
-    c.updateProjectionMatrix()
     if (fly) {
       c.position.set(-width * 0.23, -depth * 0.07, 73)
       this.yaw = Math.PI * 0.48
@@ -275,6 +275,8 @@ export class View {
       c.lookAt(t)
       ctrl.update()
     }
+    c.far = fly ? 12000 : Math.max(12000, ctrl.maxDistance * 4)
+    c.updateProjectionMatrix()
     this.dirty = true
   }
   look() {
@@ -445,9 +447,9 @@ export class View {
       v.addScaledVector(new T.Vector3(Math.cos(this.yaw), -Math.sin(this.yaw), 0), hit('d') - hit('a'))
       v.z += hit('e') - hit('q')
       c.position.addScaledVector(v.normalize(), dt * (hit('shift') ? 650 : 195))
-      c.position.z = clamp(c.position.z, 5, 2000)
     }
     if (!this.dirty) return
+    constrainView(c.position, this.controls.target, this.state.mode, this.state.park)
     if (this.state.mode !== 'top') this.environment?.update(c, this.state.mode === 'fly')
     this.renderer.render(this.scene, c)
     this.dirty = false
