@@ -37,6 +37,20 @@ export function tune(
   }
   return { artist, shuffle, songs: list, index: current ? list.indexOf(current) : 0 }
 }
+
+// Use the release links as stable IDs even when a new edition changes the MP3 filenames.
+export function startVisit(artist: string, history: string[], random = Math.random) {
+  const filter = artists.includes(artist) ? artist : ''
+  const pool = record.filter((t) => !filter || t.artist === filter)
+  const unused = pool.filter((t) => !history.includes(t.bandcamp))
+  const choices = unused.length ? unused : pool.filter((t) => t.bandcamp !== history.at(-1))
+  const first = choices[Math.floor(random() * choices.length)] ?? pool[0]
+  return {
+    station: tune(filter, true, first, random),
+    history: [...(unused.length ? history : []), first.bandcamp],
+  }
+}
+
 export function step(s: Station, delta: -1 | 1, random = Math.random) {
   const n = s.songs.length
   const index = (s.index + n + delta) % n

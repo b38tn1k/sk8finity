@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { artists, asset, formatTime, includeExtras, record, step, tune } from '../src/radio'
+import { artists, asset, formatTime, includeExtras, record, startVisit, step, tune } from '../src/radio'
 
 test('each album track has a distinct stream, a cover, and a direct Bandcamp link for that artist', () => {
   assert.deepEqual([...artists].sort(), ['B38TN1K', 'Royal Chant', 'drunk on a bike'])
@@ -16,6 +16,34 @@ test('each album track has a distinct stream, a cover, and a direct Bandcamp lin
   }
   assert.equal(formatTime(3.14), '0:03')
   assert.equal(formatTime(119.99), '1:59')
+})
+test('each visit opens on a different track until the entire active catalogue has had a turn', () => {
+  for (const artist of ['', ...artists]) {
+    const eligible = record.filter((song) => !artist || song.artist === artist)
+    let history: string[] = []
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const openers = new Set()
+      for (const _ of eligible) {
+        const visit = startVisit(artist, history, () => 0)
+        const { songs, index, shuffle } = visit.station
+        assert.equal(index, 0)
+        assert.equal(shuffle, true)
+        assert.deepEqual(new Set(songs), new Set(eligible))
+        assert.notEqual(songs[0].bandcamp, history.at(-1))
+        openers.add(songs[0])
+        history = visit.history
+      }
+      assert.deepEqual(openers, new Set(eligible))
+    }
+  }
+})
+test('new visits randomize the rest of the queue and tolerate obsolete preferences', () => {
+  const first = startVisit('missing artist', ['old link'], () => 0).station
+  const second = startVisit('', [], () => 0.99).station
+  assert.equal(first.artist, '')
+  assert.notEqual(first.songs[0], second.songs[0])
+  assert.notDeepEqual(first.songs.slice(1), second.songs.slice(1))
+  assert.deepEqual(tune('', false).songs, record)
 })
 test('a shuffled cycle visits each song once, including across an artist filter', () => {
   for (const artist of ['', ...artists]) {

@@ -21,6 +21,7 @@ import {
   artists,
   asset,
   formatTime,
+  startVisit,
   step,
   tune,
   record,
@@ -43,14 +44,20 @@ function storeSetting(key: string, value: string) {
     /* Private browsing */
   }
 }
-function initialStation() {
+function newVisit() {
   const artist = getSetting('artist') ?? ''
-  return tune(artists.includes(artist) ? artist : '')
+  const key = 'openers.' + (artists.includes(artist) ? artist : 'all')
+  const recent = getSetting(key)
+  return { key, ...startVisit(artist, recent ? recent.split('\n') : []) }
 }
 
 export function RadioPlayer() {
-  const [station, setStation] = useState(initialStation)
+  const [visit] = useState(newVisit)
+  const [station, setStation] = useState(visit.station)
   const library = useRef(record)
+  useEffect(() => {
+    storeSetting(visit.key, visit.history.join('\n'))
+  }, [visit])
   useEffect(() => {
     // Plain Vite and offline builds always have the curated album.
     if (!import.meta.env.PROD || !['www.sk8finity.com', 'sk8finity.com'].includes(location.hostname))
@@ -178,6 +185,19 @@ export function RadioPlayer() {
   function next() {
     choose(step(station, 1))
   }
+  // Back/forward cache restores the existing component without mounting it again.
+  const returnVisit = useEffectEvent(() => {
+    const { key, station, history } = newVisit()
+    storeSetting(key, history.join('\n'))
+    choose(tune(station.artist, true, station.songs[0], Math.random, library.current), false)
+  })
+  useEffect(() => {
+    function onShow(event: PageTransitionEvent) {
+      if (event.persisted) returnVisit()
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
   const skipFromDevice = useEffectEvent((delta: -1 | 1) => choose(step(station, delta)))
   // Register with the OS only when the listener has started audio.
   useEffect(() => {
