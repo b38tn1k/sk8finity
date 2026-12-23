@@ -49,6 +49,7 @@ import {
   CheckCheck,
 } from 'lucide-react'
 import { View } from './view'
+import { railSections } from './sections'
 import {
   starter,
   restorePark,
@@ -711,6 +712,11 @@ function App() {
                     onBlur={finishSlide}
                     onChange={(e) => edit({ height: +e.target.value }, true)}
                   />
+                </div>
+              )}
+              {p.kind === 'rail' && (
+                <div className="subline">
+                  Fin base {+(railSections(p).base * 2).toFixed(1)} mm <i /> 8 mm crown
                 </div>
               )}
               {p.kind === 'stairs' && (

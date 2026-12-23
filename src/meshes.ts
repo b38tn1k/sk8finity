@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { copingSection, railSections } from './sections'
 import { checkers, concrete, decal, texture, canvas, wire } from './art'
 import {
   create,
@@ -10,6 +11,7 @@ import {
   profile,
   span,
   type Park,
+  type Point,
   type Piece,
 } from './model'
 type V = [number, number, number]
@@ -135,6 +137,11 @@ function sticker(
   q.castShadow = false
   return q
 }
+function extrusion(section: Point[], depth: number, steps = 1) {
+  const shape = new T.Shape(section.map(([x, z]) => new T.Vector2(x, z)))
+  return new T.ExtrudeGeometry(shape, { depth, steps, bevelEnabled: false })
+}
+
 export function pieceMesh(p: Piece) {
   const g = new T.Group(),
     [l, w] = dims(p),
@@ -163,12 +170,6 @@ export function pieceMesh(p: Piece) {
     top.tri([0, 0, h], [l, 0, h], polar(1, 32))
     wall([0, 0, h], [l, 0, h])
     wall([0, w, h], [0, 0, h])
-    if (p.coping) {
-      const curve = new T.CatmullRomCurve3(
-        Array.from({ length: 33 }, (_, i) => new T.Vector3(...polar(1, i))),
-      )
-      add(g, new T.TubeGeometry(curve, 32, 3, 8), paint('#9896ab'))
-    }
   } else {
     for (let i = 1; i < points.length; i++) {
       const [x, z] = points[i - 1],
@@ -184,7 +185,22 @@ export function pieceMesh(p: Piece) {
     }
     wall([0, w, points[0][1]], [0, 0, points[0][1]])
     wall([l, 0, points.at(-1)![1]], [l, w, points.at(-1)![1]])
-    if (p.coping) rod(g, [points[1][0], 0, h], [points[1][0], w, h], 3)
+  }
+  if (p.coping) {
+    const deckEdge = points[1][0]
+    const lip = extrusion(copingSection, w, p.kind === 'corner' ? 32 : 1)
+    lip.rotateX(Math.PI / 2).translate(deckEdge, w, h)
+    if (p.kind === 'corner') {
+      // Sweep the straight section along the same radius as the transition.
+      const v = lip.getAttribute('position')
+      for (let i = 0; i < v.count; i++) {
+        const a = ((1 - v.getY(i) / w) * Math.PI) / 2,
+          r = l - v.getX(i)
+        v.setXY(i, l - r * Math.cos(a), w - r * Math.sin(a))
+      }
+      lip.computeVertexNormals()
+    }
+    add(g, lip, paint('#a9abbb'))
   }
   if (p.kind === 'corner') {
     for (let i = 1; i < points.length; i++) {
@@ -271,11 +287,43 @@ export function pieceMesh(p: Piece) {
       )
   }
   if (p.kind === 'rail') {
-    for (const x of [22, l - 22]) {
-      box(g, x - 8, w / 2 - 8, 0, 16, 16, 2, ink)
-      rod(g, [x, w / 2, 1], [x, w / 2, h - 4], 3.5, accent)
-    }
-    rod(g, [8, w / 2, h - 4], [l - 8, w / 2, h - 4], 4, accent)
+    const { start, run, center, side: flank, fin, cap } = railSections(p)
+    const alongRail = (path: Point[]) =>
+      extrusion(path, run)
+        .rotateX(Math.PI / 2)
+        .rotateZ(Math.PI / 2)
+    add(g, alongRail(fin), paint(accent), start, center, 0)
+    add(
+      g,
+      alongRail(cap),
+      new T.MeshStandardMaterial({ color: '#c1c3d1', metalness: 0.32, roughness: 0.28 }),
+      start,
+      center,
+      0,
+    )
+    // Follow the long, sloping face on both sides of the fin.
+    const [, [y1, z1], [y2, z2]] = flank
+    const size = Math.min((z2 - z1) * 0.64, run * 0.1, 15)
+    if (size > 2.5)
+      for (const sign of [-1, 1]) {
+        const mark = (x: number, map: T.Texture, width: number, height: number) => {
+          const label = sticker(
+            g,
+            map,
+            x,
+            center + sign * ((y1 + y2) / 2 + 0.15),
+            (z1 + z2) / 2,
+            width,
+            height,
+          )
+          label.rotation.order = 'ZXY'
+          label.rotation.x = Math.atan2(z2 - z1, y1 - y2)
+          label.rotation.z = sign > 0 ? Math.PI : 0
+        }
+        mark(l / 2, logo, size * 4, size)
+        for (const direction of [-1, 1])
+          mark(l / 2 + direction * run * 0.34, arrow, size * 1.96, size * 0.68)
+      }
   }
   const root = new T.Group()
   g.position.set(-l / 2, -w / 2, 0)

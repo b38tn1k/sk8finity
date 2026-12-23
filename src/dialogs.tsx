@@ -66,6 +66,7 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
     [bed, setBed] = useState(220)
   const options = { bed, plates, floor, selected: single ? piece?.id : undefined }
   const parts = useMemo(() => printPlan(park, options), [park, bed, plates, floor, single])
+  const quantity = parts.reduce((sum, p) => sum + p.count, 0)
   const [status, setStatus] = useState(''),
     [error, setError] = useState(''),
     [done, setDone] = useState(false)
@@ -147,8 +148,8 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
           </>
         )}
         <div className="list-title">
-          {parts.length} STL{parts.length !== 1 ? 's' : ''} ·{' '}
-          {parts.reduce((sum, p) => sum + p.count, 0)} parts
+          {parts.length} STL{parts.length !== 1 ? 's' : ''} · {quantity}{' '}
+          {quantity === 1 ? 'part' : 'parts'}
         </div>
         <div className="partlist">
           {parts.map((p) => (
@@ -171,7 +172,7 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
             and baseplates split automatically.
           </p>
         )}
-        {parts.some((t) => t.piece.kind === 'rail') && <p>Use supports under horizontal rails.</p>}
+        <p>Print feet down with supports off. Preview the layers in your slicer before printing.</p>
         <p>
           {single
             ? 'Binary STL in millimetres.'

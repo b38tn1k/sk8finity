@@ -9,7 +9,7 @@ export const names = {
   bank: 'Bank',
   kicker: 'Kicker',
   stairs: 'Stairs',
-  rail: 'Flat rail',
+  rail: 'Grind rail',
   ledge: 'Grind box',
   funbox: 'Funbox',
   pad: 'Manual pad',

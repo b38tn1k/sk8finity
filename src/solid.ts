@@ -1,4 +1,5 @@
 import type { ManifoldToplevel, Manifold, Vec2, Vec3 } from 'manifold-3d'
+import { copingSection, railSections } from './sections'
 import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, type Piece, type Point } from './model'
 
 // Loft rounded squares with corresponding arc vertices to keep both 45° bevels
@@ -14,7 +15,8 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
   const move = (m: Manifold, x: number, y: number, z: number) => keep(m.translate(x, y, z))
   const box = (x: number, y: number, z: number, l: number, w: number, h: number) =>
     move(keep(M.cube([l, w, h])), x, y, z)
-  const cylinder = (r: number, h: number) => keep(M.cylinder(h, r, r, 32))
+  const across = (section: Point[], depth: number) =>
+    keep(keep(M.extrude([section], depth)).rotate(90, 0, 0))
   function loft(levels: Level[]) {
     const v: number[] = [],
       t: number[] = []
@@ -58,13 +60,19 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
   const pts = profile(p)
   const parts: Manifold[] = []
   function makePiece() {
+    const collar = FOOT + 0.25
     const foot = loft([
       [0, 35.6, 0.8],
       [0.8, 37.2, 1.6],
       [2.6, 37.2, 1.6],
       [FOOT, 41.5, 3.75],
+      [collar, 41.5, 3.75],
+      // Above the mating profile, flare each foot into its neighbours.
+      // The largest gap is where four rounded corners meet.
+      [collar + 2.3, 45.7, 5.85],
     ])
-    parts.push(cells(foot, GAP / 2))
+    const base = collar + 2.2
+    parts.push(keep(cells(foot, GAP / 2).intersect(box(0, 0, -1, l, w, FLOOR + 1))))
     if (p.kind === 'corner') {
       // Remove the swept volume above the transition from the full block.
       const cut: Point[] = pts
@@ -74,40 +82,34 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
       cut.push([l - pts[1][0], FLOOR + p.height + 4], [0, FLOOR + p.height + 4])
       const revolved = keep(M.revolve([cut], 256, 90))
       const cutter = move(keep(revolved.rotate(0, 0, 180)), l, w, 0)
-      parts.push(keep(box(0, 0, FOOT, l, w, FLOOR - FOOT + p.height).subtract(cutter)))
+      parts.push(keep(box(0, 0, base, l, w, FLOOR - base + p.height).subtract(cutter)))
     } else {
       const contour: Vec2[] = [
-        [0, FOOT],
-        [l, FOOT],
+        [0, base],
+        [l, base],
         ...pts
           .slice()
           .reverse()
           .map(([x, z]): Point => [x, z + FLOOR]),
       ]
-      const wall = keep(M.extrude([contour], w))
-      parts.push(move(keep(wall.rotate(90, 0, 0)), 0, w, 0))
+      parts.push(move(across(contour, w), 0, w, 0))
     }
     if (p.coping) {
       const deck = pts[1][0],
         z = FLOOR + p.height
       if (p.kind === 'corner') {
-        const circle: Vec2[] = Array.from({ length: 32 }, (_, i) => [
-          l - deck + 3 * Math.cos((i * Math.PI) / 16),
-          z + 3 * Math.sin((i * Math.PI) / 16),
-        ])
-        parts.push(move(keep(keep(M.revolve([circle], 256, 90)).rotate(0, 0, 180)), l, w, 0))
-      } else parts.push(move(keep(cylinder(3, w).rotate(-90, 0, 0)), deck, 0, z))
+        const lip = copingSection.map(([x, dz]): Point => [l - deck - x, z + dz]).reverse()
+        parts.push(move(keep(keep(M.revolve([lip], 256, 90)).rotate(0, 0, 180)), l, w, 0))
+      } else parts.push(move(across(copingSection, w), deck, w, z))
     }
     if (p.kind === 'pad' || p.kind === 'ledge') {
       const a = feature(p)
       parts.push(box(a.x, a.y, FLOOR - 0.5, a.l, a.w, a.h + 0.5))
     }
     if (p.kind === 'rail') {
-      for (const x of [22, l - 22]) {
-        parts.push(box(x - 8, w / 2 - 8, FLOOR - 0.2, 16, 16, 2.2))
-        parts.push(move(cylinder(3.5, p.height - 3), x, w / 2, FLOOR - 1))
-      }
-      parts.push(move(keep(cylinder(4, l - 16).rotate(0, 90, 0)), 8, w / 2, FLOOR + p.height - 4))
+      const { start, run, center, outline } = railSections(p)
+      const fin = keep(M.extrude([outline], run))
+      parts.push(move(keep(fin.rotate(90, 0, 90)), start, center, FLOOR))
     }
     return keep(M.union(parts))
   }

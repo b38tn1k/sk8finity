@@ -37,7 +37,9 @@ The production output is a static site in `dist/`. Vercel uses the Vite settings
 
 Select a piece and use **Export STL → Selected piece** for a single binary STL. **Full park** downloads a ZIP with one STL per unique shape, a CSV counting the required copies and giving grid positions and rotations, an editable park file and notes. Rotation is counterclockwise from the part's exported orientation, around its centre, with coordinates measured from the lower-left of the board to the lower-left of the rotated footprint.
 
-Flat fill and open Gridfinity baseplate panels are optional. They are divided into rectangles for the selected usable bed area. Individual obstacles stay intact. Reduce any oversized part or use a larger printer. Colours, scene props, stickers and the reference deck are visual aids. Coping prints as part of the ramp. A horizontal rail will generally need supports.
+Flat fill and open Gridfinity baseplate panels are optional. They are divided into rectangles for the selected usable bed area. Individual obstacles stay intact. Reduce any oversized part or use a larger printer. Colours, scene props, stickers and the reference deck are visual aids. **Print as exported, feet down, with supports off.** Baseplates sit flat with the wide socket openings up. Preview the layers in your slicer before printing.
+
+The grind rail prints in one piece. A continuous fin flares into the deck along its entire length and narrows below the rounded 8 mm crown for truck clearance. At the default 35 mm height the fin is 18 mm wide at the base and 5 mm at the neck. Quarter pipes and bowl corners share a 6 mm coping profile that slopes back into the transition. The feet flare into the deck above the socket. All these features are designed for support-free FDM printing.
 
 All dimensions are millimetres. The target interface follows the [Gridfinity community reference](https://gridfinity.xyz/specification/), using 42 mm pitch and 0.5 mm total clearance on each piece. Each cell has a 4.75 mm foot with bevels and rounded corners. The common riding surface is 9 mm above the foot bottom. The included baseplate uses a skeleton socket without magnets or clips. Individual plates can be fixed to a flat backing to prevent drift.
 
@@ -45,7 +47,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 
 ## Source map
 
-- `src/model.ts` defines layouts, shared parametric profiles, collision checks and project validation.
+- `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` supplies the rail and coping profiles to both the preview and the STL generator.
 - `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `spots.ts` and `warehouse.ts` build the environments.
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.

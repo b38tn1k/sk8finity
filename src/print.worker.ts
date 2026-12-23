@@ -32,7 +32,7 @@ self.onmessage = async ({ data }: { data: { park: Park; options: PlanOptions } }
     files['README.txt'] = strToU8(
       'sk8finity • ' +
         park.name +
-        '\nSTL units: mm. Import park.sk8.json in sk8finity to restore the layout.\nThe print list groups identical parts. Rotate them as shown in the layout.\nBaseplate panels sit side by side. Only print these if you need a new base.\nTest the fit of two pieces on your plate before printing the whole set.\nUse supports under horizontal rails. Colours, printed graphics and scenery are preview only.',
+        '\nSTL units: mm. Import park.sk8.json in sk8finity to restore the layout.\nThe print list groups identical parts. Rotate them as shown in the layout.\nBaseplate panels sit side by side. Only print these if you need a new base.\nTest the fit of two pieces on your plate before printing the whole set.\nPrint as exported with supports off and Gridfinity feet on the bed. Lay baseplates flat, with the wide socket openings facing up.\nThe grind rail and its tapered fin print together. Check the sliced layers before printing. Colours, printed graphics and scenery are preview only.',
     )
     self.postMessage({ data: zipSync(files, { level: 4 }), name: filename(park.name) + '-kit.zip' })
   } catch (e) {

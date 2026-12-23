@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
 import { create, dims, profile, kinds, limit, minLength, type Piece } from '../src/model'
 import { generate } from '../src/solid'
+import { railSections } from '../src/sections'
 
 const m = await Module()
 m.setup()
@@ -23,6 +24,18 @@ function inspect(piece: Piece, plate = false) {
     const at = 84 + i * 50 + 12
     const pts = [0, 1, 2].map((j) => [0, 1, 2].map((k) => view.getFloat32(at + j * 12 + k * 4, true)))
     const [a, b, c] = pts
+    // Recompute normals from STL positions, ignoring only bed contact.
+    // Permit tiny float32 rounding at the feet's nominal 45° chamfers.
+    if (Math.max(a[2], b[2], c[2]) > 0) {
+      const [u, v, w] = b.map((val, j) => val - a[j])
+      const [x, y, z] = c.map((val, j) => val - a[j])
+      const down = v * x - u * y
+      if (down > 0)
+        assert.ok(
+          down <= 1.001 * Math.hypot(v * z - w * y, w * x - u * z),
+          piece.kind + ' has a downward overhang beyond 45° at ' + a.join(', '),
+        )
+    }
     volume +=
       a[0] * (b[1] * c[2] - b[2] * c[1]) +
       a[1] * (b[2] * c[0] - b[0] * c[2]) +
@@ -86,5 +99,32 @@ test('corner and straight have identical seam profiles', () => {
       assert.equal(points[1][1], height)
       for (let i = 1; i < points.length; i++)
         assert.ok(points[i][0] >= points[i - 1][0] && points[i][1] <= points[i - 1][1])
+    }
+})
+
+test('every rail length and height forms a closed solid with self-supporting faces', () => {
+  for (let length = 2; length <= 10; length++)
+    for (let height = 7; height <= 70; height += 7) {
+      const p = create('rail', 0, 0, 0, { length, width: 1, height })
+      inspect(p)
+      const { fin, cap, run, side } = railSections(p)
+      assert.equal(run, dims(p)[0] - 16)
+      assert.equal(Math.max(...cap.map(([_, z]) => z)), height)
+      assert.equal(Math.min(...cap.map(([_, z]) => z)), Math.max(...fin.map(([_, z]) => z)))
+      assert.equal(side[0][1], 0)
+      assert.ok(side[0][0] > side.at(-1)![0])
+      assert.ok(side.at(-1)![0] < 4)
+      for (let i = 1; i < side.length; i++) {
+        assert.ok(side[i][0] <= side[i - 1][0])
+        assert.ok(side[i][1] > side[i - 1][1])
+      }
+    }
+})
+
+test('straight and curved coping stay printable at minimum and maximum rise', () => {
+  for (const kind of ['quarter', 'corner'] as const)
+    for (const length of [2, 5, 10]) {
+      const p = create(kind, 0, 0, 0, { length, width: kind === 'corner' ? length : 1 })
+      for (const height of [7, limit(p)]) inspect({ ...p, height })
     }
 })

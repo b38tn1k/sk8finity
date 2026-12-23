@@ -369,9 +369,13 @@ export function warehouse(park: Park) {
         pos.y = T.MathUtils.clamp(pos.y, 24 - y, y - 24)
         pos.z = T.MathUtils.clamp(pos.z, 5, h - 36)
       }
-      // Cut away only the faces between an outside editing camera and the park.
-      roof.visible = pos.z < h - 22
-      walls.forEach((wall, i) => (wall.visible = wall.position.dot(pos) < (i % 2 ? x : y) ** 2 - 1))
+      // Cut away the near wall and ceiling before orbit zoom reaches
+      // their inward-facing beams, stacked crates or suspended lamps.
+      roof.visible = fly || pos.z < h - 140 * scale
+      walls.forEach((wall, i) => {
+        const depth = i % 2 ? x : y
+        wall.visible = fly || wall.position.dot(pos) < depth * (depth - 55 * scale)
+      })
     },
   }
 }
