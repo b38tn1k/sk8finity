@@ -8,7 +8,11 @@ export const printers: Record<string, number[]> = {
   'Prusa MINI+': [180, 180],
   'Prusa XL': [360, 360],
 }
+export const fits = { Snug: 0.15, Standard: 0.25, Loose: 0.4 }
+export const clearances = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45]
 export const defaults = {
+  clearance: fits.Standard,
+  optimizeSeams: true,
   printer: 'Generic 220',
   width: 220,
   height: 220,
@@ -21,6 +25,7 @@ export const defaults = {
 export const storageKey = 'sk8finity.print.v1'
 export function valid(p: typeof defaults) {
   return (
+    clearances.includes(p.clearance) &&
     [p.width, p.height, p.margin, p.limit].every(Number.isInteger) &&
     p.width <= 2000 &&
     p.height <= 2000 &&
@@ -32,14 +37,18 @@ export function valid(p: typeof defaults) {
 }
 export function preferences() {
   try {
-    const p = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    const p = { ...defaults }
+    for (const key of Object.keys(defaults)) {
+      if (stored && Object.hasOwn(stored, key)) Object.assign(p, { [key]: stored[key] })
+    }
     if (
-      p &&
+      typeof p.printer === 'string' &&
       valid(p) &&
       (p.printer === 'Custom' || Object.hasOwn(printers, p.printer)) &&
-      [p.combineFloor, p.combineBase, p.threeMF].every((v) => typeof v === 'boolean')
+      [p.combineFloor, p.combineBase, p.threeMF, p.optimizeSeams].every((v) => typeof v === 'boolean')
     )
-      return p as typeof defaults
+      return p
   } catch {
     /* Storage may be disabled. */
   }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useLayoutEffect, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
+import { inject } from '@vercel/analytics'
 import {
   ChevronDown,
   FolderOpen,
@@ -40,6 +41,7 @@ import {
   Mountain,
   GitBranch,
   FileArchive,
+  Music2,
   ArrowUpRight,
   ArrowUp,
   ArrowDown,
@@ -78,6 +80,7 @@ import {
 import { ParkDialog, PresetsDialog } from './park-dialog'
 import { HelpDialog, PrintDialog, save } from './dialogs'
 import { RadioPlayer } from './radio-player'
+import { albumDownload } from './radio'
 import { filename } from './print-plan'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -940,6 +943,12 @@ function App() {
                 <ArrowUpRight />
               </a>
             </span>
+            <span className="credit-author music-credit">
+              Music by B38TN1K and bands they’ve played in.{' '}
+              <a href={albumDownload} title="Download sk8finity FM Vol. 1 (ZIP)">
+                <Music2 /> Download album
+              </a>
+            </span>
           </div>
           <div className="source-links">
             <a href="https://github.com/b38tn1k/sk8finity" target="_blank" rel="noopener noreferrer">
@@ -966,3 +975,11 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
+
+if (import.meta.env.PROD && ['www.sk8finity.com', 'sk8finity.com'].includes(location.hostname)) {
+  inject({
+    mode: 'production',
+    beforeSend: (event) =>
+      event.type === 'pageview' ? { ...event, url: location.origin + location.pathname } : null,
+  })
+}

@@ -11,11 +11,14 @@ import {
   Move3d,
   Keyboard,
   Radio,
+  FolderOpen,
+  History,
 } from 'lucide-react'
 import { names, type Park, type Piece } from './model'
-import { preferences, valid, storageKey, printers } from './printers'
+import { preferences, valid, storageKey, printers, fits, clearances } from './printers'
 import { pack } from './print-beds'
-import { capacity, filename, printPlan, oversize } from './print-plan'
+import { capacity, oversize } from './print-plan'
+import { buildPlan, lastKit, lastKitKey, quantity, readPrevious, type Previous } from './build-plan'
 export function save(name: string, data: BlobPart) {
   const url = URL.createObjectURL(
     new Blob([data], { type: name.endsWith('.json') ? 'application/json' : 'application/octet-stream' }),
@@ -69,7 +72,11 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
   const [single, setSingle] = useState(false),
     [floor, setFloor] = useState(true),
     [plates, setPlates] = useState(true),
-    [settings, setSettings] = useState(preferences)
+    [settings, setSettings] = useState(preferences),
+    [baseline, setBaseline] = useState<Previous>(),
+    [last, setLast] = useState(lastKit)
+  const previous = single ? undefined : baseline
+  const upload = useRef<HTMLInputElement>(null)
   const ok = valid(settings)
   useEffect(() => {
     if (ok)
@@ -85,13 +92,19 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
     () => ({ ...settings, bed, depth, plates, floor, selected: single ? piece?.id : undefined }),
     [settings, bed, depth, plates, floor, single, piece],
   )
-  const parts = useMemo(() => printPlan(park, options), [park, options])
+  const {
+    needed: parts,
+    reused,
+    spare,
+  } = useMemo(() => buildPlan(park, options, previous), [park, options, previous])
   const large = parts.some((p) => oversize(p, bed, depth))
   const beds = useMemo(
     () => (single || large ? [] : pack(parts, bed, depth)),
     [parts, bed, depth, single, large],
   )
-  const quantity = parts.reduce((sum, p) => sum + p.count, 0)
+  const total = quantity(parts)
+  const previousFit =
+    previous && 'parts' in previous ? (previous.options?.clearance ?? fits.Standard) : undefined
   const bases = parts.reduce((n, p) => n + (p.plate ? p.count : 0), 0)
   const flats = parts.reduce((n, p) => n + (!p.plate && p.piece.kind === 'flat' ? p.count : 0), 0)
   const [status, setStatus] = useState(''),
@@ -99,7 +112,23 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
     [done, setDone] = useState(false)
   const worker = useRef<Worker | null>(null)
   useEffect(() => () => worker.current?.terminate(), [])
-  function run() {
+  function compare(data?: Previous) {
+    setBaseline(data)
+    setError('')
+    setDone(false)
+  }
+  async function load(file: File) {
+    compare()
+    setStatus('Reading previous build…')
+    try {
+      compare(await readPrevious(file))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setStatus('')
+    }
+  }
+  function run(test = false) {
     setError('')
     setDone(false)
     setStatus('Starting geometry engine…')
@@ -117,14 +146,22 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
         return
       }
       save(data.name, data.data)
-      setDone(true)
+      if (data.manifest) {
+        setLast(data.manifest)
+        try {
+          localStorage.setItem(lastKitKey, JSON.stringify(data.manifest))
+        } catch {
+          // The ZIP contains a portable copy even without storage.
+        }
+      }
+      setDone(!test)
     }
     w.onerror = () => {
       w.terminate()
       setError('Unable to generate files. Reload the editor and retry.')
       setStatus('')
     }
-    w.postMessage({ park, options })
+    w.postMessage({ park, options, previous, test })
   }
   return (
     <Dialog title="Print shop" close={close}>
@@ -167,36 +204,52 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
             ))}
           </select>
         </label>
-        <div className="bed-fields">
-          {(['width', 'height', 'margin'] as const).map((key, i) => (
-            <label className="stack" key={key}>
-              {['Width', 'Depth', 'Edge'][i]} (mm)
-              <input
-                type="number"
-                min={i === 2 ? 0 : 42}
-                max={2000}
-                value={Number.isNaN(settings[key]) ? '' : settings[key]}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    [key]: e.target.valueAsNumber,
-                    printer: key === 'margin' ? settings.printer : 'Custom',
-                  })
-                }
-              />
-            </label>
-          ))}
-        </div>
-        {!ok ? (
-          <p className="warn">
-            Use whole millimetres up to 2000. Leave at least 42 mm per axis after both margins. Panel limit
-            must be 1–10.
-          </p>
-        ) : (
-          <p>
-            {bed} × {depth} mm usable · Check nozzle limits, excluded areas and brim clearance.
-          </p>
+        {settings.printer === 'Custom' && (
+          <div className="bed-fields">
+            {(['width', 'height', 'margin'] as const).map((key, i) => (
+              <label className="stack" key={key}>
+                {['Width', 'Depth', 'Edge'][i]} (mm)
+                <input
+                  type="number"
+                  min={i === 2 ? 0 : 42}
+                  max={2000}
+                  value={Number.isNaN(settings[key]) ? '' : settings[key]}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      [key]: e.target.valueAsNumber,
+                      printer: key === 'margin' ? settings.printer : 'Custom',
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
         )}
+        <div className="formrow fit-row">
+          <label htmlFor="fit">Gridfinity fit</label>
+          <select
+            id="fit"
+            value={settings.clearance}
+            onChange={(e) => setSettings({ ...settings, clearance: +e.target.value })}
+          >
+            {Object.entries(fits).map(([name, value]) => (
+              <option key={name} value={value}>
+                {name}
+              </option>
+            ))}
+            {!Object.values(fits).includes(settings.clearance) && (
+              <option value={settings.clearance}>{settings.clearance.toFixed(2)} mm</option>
+            )}
+          </select>
+          <button
+            className="secondary"
+            onClick={() => run(true)}
+            title="Download a 1×1 tile and test baseplate"
+          >
+            <Download /> Fit test
+          </button>
+        </div>
         {!single && (
           <>
             <label className="formrow">
@@ -207,8 +260,48 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
               Include Gridfinity baseplates
               <input type="checkbox" checked={plates} onChange={(e) => setPlates(e.target.checked)} />
             </label>
-            <details className="bed-options">
-              <summary>Panel sizes · up to {capacity(options).join(' × ')} cells</summary>
+          </>
+        )}
+        <details className="bed-options print-section">
+          <summary>Advanced print settings</summary>
+          <label className="formrow">
+            Foot clearance per side
+            <select
+              value={settings.clearance}
+              onChange={(e) => setSettings({ ...settings, clearance: +e.target.value })}
+            >
+              {clearances.map((n) => (
+                <option key={n} value={n}>
+                  {n.toFixed(2)} mm
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            The fit test includes a 1×1 tile and socket. Increase clearance if the tile sticks. The 42 mm grid
+            and baseplates stay the same.
+          </p>
+          {settings.printer !== 'Custom' && (
+            <label className="formrow">
+              Bed edge margin (mm)
+              <input
+                type="number"
+                min="0"
+                max={Math.floor((Math.min(settings.width, settings.height) - 42) / 2)}
+                value={Number.isNaN(settings.margin) ? '' : settings.margin}
+                onChange={(e) => setSettings({ ...settings, margin: e.target.valueAsNumber })}
+              />
+            </label>
+          )}
+          {ok && (
+            <p>
+              {bed} × {depth} mm usable
+              {!single && ' · Panels up to ' + capacity(options).join(' × ') + ' cells'}. Check nozzle limits
+              and brim clearance.
+            </p>
+          )}
+          {!single && (
+            <>
               <label className="formrow">
                 Maximum cells per side
                 <select
@@ -220,29 +313,116 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
                   ))}
                 </select>
               </label>
-              {(['combineBase', 'combineFloor'] as const).map((key, i) => (
+              {(['combineBase', 'combineFloor', 'optimizeSeams', 'threeMF'] as const).map((key, i) => (
                 <label className="formrow" key={key}>
-                  {i ? 'Combine flat tiles' : 'Combine baseplates'}
+                  {
+                    [
+                      'Combine baseplates',
+                      'Combine flat tiles',
+                      'Keep seams away from ramps',
+                      'Include arranged 3MF beds',
+                    ][i]
+                  }
                   <input
                     type="checkbox"
+                    disabled={key === 'optimizeSeams' && (!settings.combineFloor || settings.limit === 1)}
                     checked={settings[key]}
                     onChange={(e) => setSettings({ ...settings, [key]: e.target.checked })}
                   />
                 </label>
               ))}
               <p>
-                Choose 1 for individual cells. Full kits regroup placed flats and fill together. Obstacles
-                stay separate.
+                The planner combines flat tiles and fill, favouring fewer joins across ramp exits. Obstacles
+                stay in one piece.
               </p>
-            </details>
-            <label className="formrow">
-              Include arranged 3MF beds
+            </>
+          )}
+        </details>
+        {!ok && (
+          <p className="warn">
+            Use whole millimetres up to 2000 and leave at least 42 mm on each axis after margins.
+          </p>
+        )}
+        {!single && !previous && (
+          <details className="bed-options print-section">
+            <summary>Update a previous build</summary>
+            <p>
+              Already printed a park? Compare with its kit ZIP or manifest to print only the extras. A saved
+              park JSON uses the current print settings.
+            </p>
+            <div className="compare-buttons">
+              {last && (
+                <button className="secondary" title={last.name} onClick={() => compare(last)}>
+                  <History /> Use last kit
+                </button>
+              )}
+              <button className="secondary" onClick={() => upload.current?.click()}>
+                <FolderOpen /> Choose file
+              </button>
               <input
-                type="checkbox"
-                checked={settings.threeMF}
-                onChange={(e) => setSettings({ ...settings, threeMF: e.target.checked })}
+                hidden
+                ref={upload}
+                type="file"
+                accept=".json,.zip"
+                aria-label="Previous kit or park"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void load(file)
+                }}
               />
-            </label>
+            </div>
+          </details>
+        )}
+        {previous && (
+          <div className="build-update" role="status">
+            <div className="formrow">
+              <span>
+                Updating <b>{previous.name}</b>
+              </span>
+              <button className="secondary" onClick={() => compare()}>
+                Clear
+              </button>
+            </div>
+            <strong>
+              {quantity(reused)} to reuse · {total} to print · {quantity(spare)} spare
+            </strong>
+            {previousFit !== undefined && previousFit !== settings.clearance && (
+              <p>
+                Previous fit was {previousFit.toFixed(2)} mm per side. Changing fit replaces parts with feet.
+              </p>
+            )}
+            {!('parts' in previous) && <p>Saved park compared using current print settings.</p>}
+            {!total && <p>Nothing to print. Download the updated layout and reuse list.</p>}
+          </div>
+        )}
+        {total > 0 && (
+          <details className="bed-options print-section">
+            <summary>
+              {parts.length} STL{parts.length !== 1 ? 's' : ''} · {total} {total === 1 ? 'part' : 'parts'}
+              {ok && beds.length > 0 && ' · ' + beds.length + (beds.length === 1 ? ' bed' : ' beds')}
+            </summary>
+            {!single && (
+              <p>
+                Baseplates {bases} · Flat covers {flats} · Obstacles {total - bases - flats}
+              </p>
+            )}
+            <div className="partlist">
+              {parts.map((p, i) => (
+                <div key={p.name}>
+                  <span>
+                    {!single && i + 1 + '. '}
+                    {p.plate ? 'Baseplate' : names[p.piece.kind]}{' '}
+                    <small>
+                      {p.piece.length}×{p.piece.width}
+                      {p.piece.height ? ' · ' + p.piece.height + ' mm' : ''}
+                    </small>
+                  </span>
+                  {oversize(p, bed, depth) && <AlertTriangle size={15} className="warn" />}
+                  <b>×{p.count}</b>
+                </div>
+              ))}
+            </div>
             {ok && !large && beds.length > 0 && (
               <details className="bed-options">
                 <summary>Preview {beds.length} print beds · 3 mm spacing</summary>
@@ -281,32 +461,8 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
                 </div>
               </details>
             )}
-          </>
+          </details>
         )}
-        <div className="list-title">
-          {parts.length} STL{parts.length !== 1 ? 's' : ''} · {quantity} {quantity === 1 ? 'part' : 'parts'}
-        </div>
-        {!single && (
-          <p>
-            Baseplates {bases} · Flat covers {flats} · Obstacles {quantity - bases - flats}
-          </p>
-        )}
-        <div className="partlist">
-          {parts.map((p, i) => (
-            <div key={p.name}>
-              <span>
-                {!single && i + 1 + '. '}
-                {p.plate ? 'Baseplate' : names[p.piece.kind]}{' '}
-                <small>
-                  {p.piece.length}×{p.piece.width}
-                  {p.piece.height ? ' · ' + p.piece.height + ' mm' : ''}
-                </small>
-              </span>
-              {oversize(p, bed, depth) && <AlertTriangle size={15} className="warn" />}
-              <b>×{p.count}</b>
-            </div>
-          ))}
-        </div>
         {large && (
           <p className="warn">
             Some pieces exceed the usable bed. Resize those in the park before printing. Only full-kit flats
@@ -314,13 +470,14 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
             {!single && settings.threeMF && ' Disable 3MF to export oversized STLs.'}
           </p>
         )}
-        <p>Print feet down with supports off. Preview the layers in your slicer before printing.</p>
-        <p>
-          {single
-            ? 'Binary STL in millimetres.'
-            : 'ZIP includes one STL per unique part, an assembly map, quantities and placements, and your editable park.'}{' '}
-          Test the fit before a full print run.
-        </p>
+        {total > 0 ? (
+          <p>
+            {single ? 'Binary STL in millimetres. ' : 'One STL per shape with quantities in the filenames. '}
+            Print feet down with supports off. Check layers in your slicer.
+          </p>
+        ) : (
+          !previous && <p>Add a piece, fill empty cells or include baseplates to export a kit.</p>
+        )}
         {error && (
           <p className="warn" role="alert">
             {error}
@@ -328,8 +485,8 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
         )}
         <button
           className="primary wide"
-          disabled={!ok || (!single && large && settings.threeMF) || !parts.length || !!status}
-          onClick={run}
+          disabled={!ok || (!single && large && settings.threeMF) || (!total && !previous) || !!status}
+          onClick={() => run()}
         >
           {status ? (
             <>
@@ -344,7 +501,13 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
           ) : (
             <>
               <Download />
-              {single ? 'Download STL' : 'Download ZIP'}
+              {single
+                ? 'Download STL'
+                : previous
+                  ? total
+                    ? 'Download update ZIP'
+                    : 'Download layout'
+                  : 'Download ZIP'}
             </>
           )}
         </button>
@@ -368,6 +531,13 @@ export function HelpDialog({ close }: { close: () => void }) {
         the previous park.
       </p>
       <p>Match the length, rise and coping of adjacent quarter pipes and corners.</p>
+      <h3>
+        <FileBox /> Print shop
+      </h3>
+      <p>
+        Open Export STL and try a Fit test before printing the park. For a rebuild, choose Update a previous
+        build and load the ZIP you printed. The new kit includes just the extra parts and a full assembly map.
+      </p>
       <h3>
         <Move3d /> Camera
       </h3>

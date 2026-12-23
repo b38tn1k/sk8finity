@@ -435,8 +435,7 @@ aside {
   min-width: 0;
 }
 .panel-title,
-.shelf-title,
-.list-title {
+.shelf-title {
   font: 700 16px var(--display);
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -848,10 +847,6 @@ dialog select {
 .stack input {
   font-size: 15px;
 }
-.list-title {
-  margin: 18px 0 10px;
-  color: var(--lime);
-}
 .wide {
   width: 100%;
 }
@@ -1247,6 +1242,14 @@ footer {
   color: #b1b2c3;
   font-weight: 500;
   margin-right: 2px;
+}
+@media (max-width: 1270px) {
+  .music-credit {
+    display: block;
+    border: 0;
+    margin: 3px 0 0;
+    padding: 0;
+  }
 }
 .skymenu {
   width: 186px;
@@ -1832,4 +1835,50 @@ dialog.wide-dialog {
 }
 .formrow select {
   min-width: 0;
+}
+.fit-row label {
+  margin-right: auto;
+}
+.print-section {
+  border-top: 1px solid var(--border);
+  padding-block: 3px;
+}
+.print-section .formrow input[type='number'] {
+  width: 86px;
+}
+.compare-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.build-update {
+  background: #14141c;
+  padding: 7px 12px 13px;
+  border-radius: 7px;
+  margin: 6px 0 12px;
+}
+.build-update span {
+  overflow-wrap: anywhere;
+}
+.build-update strong {
+  color: var(--lime);
+  font-size: 13px;
+}
+.build-update p {
+  margin-bottom: 0;
+}
+
+@media (max-width: 360px) {
+  .fit-row {
+    flex-wrap: wrap;
+  }
+  .fit-row .secondary {
+    flex-grow: 1;
+  }
+}
+@media (max-height: 580px) and (min-width: 660px) {
+  .credits .credit-author:not(.music-credit) {
+    display: inline;
+    margin-left: 8px;
+  }
 }

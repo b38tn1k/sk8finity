@@ -1,12 +1,13 @@
 import type { ManifoldToplevel, Manifold, Vec2, Vec3 } from 'manifold-3d'
 import { pavement, punji, studProfile } from './hazards'
+import { fits } from './printers'
 import { copingSection, railSections } from './sections'
 import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, type Piece, type Point } from './model'
 
 // Loft rounded squares with corresponding arc vertices to keep both 45° bevels
 // planar, including in the corners. Dimensions use the Gridfinity v5 reference.
 type Level = [number, number, number] // Z, overall width, corner radius
-export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
+export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clearance = fits.Standard) {
   const { Manifold: M } = kernel
   const owned: Manifold[] = []
   const keep = (m: Manifold) => {
@@ -62,12 +63,17 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
   const parts: Manifold[] = []
   function makePiece() {
     const collar = FOOT + 0.25
+    // Shift the straight wall relative to the 37.7 mm socket. A snug
+    // foot extends both bevel junctions upwards to stay inside the socket.
+    const change = fits.Standard - clearance
+    const rise = Math.max(0, change)
+    const inset = Math.min(0, change)
     const foot = loft([
-      [0, 35.6, 0.8],
-      [0.8, 37.2, 1.6],
-      [2.6, 37.2, 1.6],
-      [FOOT, 41.5, 3.75],
-      [collar, 41.5, 3.75],
+      [0, 35.6 + 2 * inset, 0.8 + inset],
+      [0.8 + rise, 37.2 + 2 * change, 1.6 + change],
+      [2.6 + rise, 37.2 + 2 * change, 1.6 + change],
+      [FOOT, 41.5 + 2 * inset, 3.75 + inset],
+      [collar, 41.5 + 2 * inset, 3.75 + inset],
       // Above the mating profile, flare each foot into its neighbours.
       // The largest gap is where four rounded corners meet.
       [collar + 2.3, 45.7, 5.85],

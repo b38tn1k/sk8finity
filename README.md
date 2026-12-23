@@ -25,6 +25,8 @@ npm run preview
 
 The park editor builds to `dist/`. Vercel uses the Vite settings in `vercel.json`. Use an HTTP server to preview it so the worker and WASM module load correctly. Park editing and STL export run in the browser.
 
+The production site counts page views through Vercel Web Analytics on sk8finity.com and www.sk8finity.com. The editor omits URL queries and fragments and sends no park files or print settings. Analytics stays off on localhost and other domains.
+
 ## sk8finity FM
 
 [Get the album](https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1-expanded) · [Royal Chant](https://royalchant.bandcamp.com/) · [drunk on a bike](https://doab.bandcamp.com/) · [B38TN1K](https://b38tn1k.bandcamp.com/)
@@ -54,7 +56,15 @@ The optional Vercel function `api/radio.mjs` reads only that folder and keeps st
 
 Select a piece and use **Export STL → Selected piece** for a single binary STL. **Full park** downloads a ZIP with one STL per unique shape, a CSV counting the required copies and giving grid positions and rotations, an editable park file and notes. Rotation is counterclockwise from the part's exported orientation, around its centre, with coordinates measured from the lower-left of the board to the lower-left of the rotated footprint.
 
-Choose a printer or enter custom width and depth in millimetres. The edge allowance is applied on all four sides. Use a smaller rectangle if your nozzle mode, clips, purge area or brim restrict the bed. Settings are remembered locally. Full kits regroup placed flats along with any empty-cell fill. Panel sizes let you cap both axes (1–10 cells) or turn combining off separately for each layer. The planner compares rectangular layouts by panel count, then seam length. The pitch stays 42 mm.
+Choose a printer or enter a custom width and depth in millimetres. The edge allowance applies on all four sides. Use a smaller rectangle if your nozzle mode, clips, purge area or brim restrict the bed. Settings are remembered locally.
+
+**Fit test** downloads a 1×1 tile and a matching baseplate. Print them at 100% scale. Standard keeps the original 0.25 mm clearance per side at the straight wall of the foot. Try Snug (0.15 mm) for a wobbly tile or Loose (0.40 mm) if it sticks. Advanced print settings allow 0.15–0.45 mm in 0.05 mm steps. Reuse the same test socket. Only the feet change.
+
+**Advanced print settings** let you cap panels at 1–10 cells per side, set margins and combine tiles separately for each layer. The planner compares several floor layouts, keeping the lowest panel count. It scores seam length and penalises joins that cross the first four cells of a ramp exit. Disable **Keep seams away from ramps** to compare by panel count and seam length alone.
+
+**Update a previous build** compares your current park with the last kit exported in this browser, a kit ZIP or its `manifest.json`. Choose a kit you actually printed. A saved park JSON also works, assuming the current printer, fit and panel settings. Comparisons run locally. Moving, rotating or recolouring an obstacle keeps it reusable. If you need three rails and already have two, the update contains one rail marked `qty1`.
+
+The updated ZIP contains just the extra STLs and optional new print beds. Grey parts on the full assembly map correspond to `reuse-list.csv`. The notes list spare pieces. A layout-only update needs no new STLs. Compare against the newest kit next time. Its manifest records the whole assembled park, excluding loose spares.
 
 Use the numbers in the bed preview and `assembly.svg` with the CSV's `map_id`. Filenames include the total copies required. Optional 3MF files are an alternative to printing the STLs. Import each bed once, keeping the objects together in their arranged positions. The files allow 3 mm between parts and contain geometry only. Check printer settings, height limits and keep-out zones in your slicer.
 
@@ -64,7 +74,7 @@ The grind rail prints in one piece. A continuous fin flares into the deck along 
 
 Punji Sticks uses staggered, flat-ended studs. Broken Pavement has a jagged gap between two raised slabs. Both print as single tiles, with adjustable height from 7 to 28 mm. The warning stripes and road markings are preview graphics.
 
-All dimensions are millimetres. The target interface follows the [Gridfinity community reference](https://gridfinity.xyz/specification/), using 42 mm pitch and 0.5 mm total clearance on each piece. Each cell has a 4.75 mm foot with bevels and rounded corners. The common riding surface is 9 mm above the foot bottom. The included baseplate uses a skeleton socket without magnets or clips. Individual plates can be fixed to a flat backing to prevent drift.
+All dimensions are millimetres. The target interface follows the [Gridfinity community reference](https://gridfinity.xyz/specification/), using 42 mm pitch and a 0.5 mm gap between neighbouring decks. Each cell has a 4.75 mm foot with bevels and rounded corners. The common riding surface is 9 mm above the foot bottom. The included baseplate uses a skeleton socket without magnets or clips. Individual plates can be fixed to a flat backing to prevent drift.
 
 **Print a small test first.** Try two 1×1 flat tiles on the intended plate, then a transition next to a flat. Check the seam with real wheels. The geometry has been mesh-tested, but printer tolerances, ride quality, stiffness and fit require physical trials. Keep model scale at 100% in your slicer.
 
@@ -73,7 +83,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 - `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` supplies the rail and coping profiles to both the preview and the STL generator.
 - `src/park-dialog.tsx` and `src/park-setup.ts` provide the interactive board preview, sizing and starter layouts. `src/hazards.ts` shares the new obstacle geometry between Three.js and the print worker.
 - `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `navigation.ts` bounds the camera. `spots.ts`, `surround.ts` and `warehouse.ts` build the environments.
-- `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
+- `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `build-plan.ts` compares parts and reads older kits. `print.worker.ts` runs `kit.ts` generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
 
 The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. All scene art is procedural.

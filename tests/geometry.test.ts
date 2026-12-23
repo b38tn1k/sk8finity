@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
 import { create, dims, profile, kinds, limit, minLength, type Piece } from '../src/model'
 import { generate } from '../src/solid'
+import { clearances } from '../src/printers'
 import { railSections } from '../src/sections'
 
 const m = await Module()
@@ -10,8 +11,8 @@ m.setup()
 
 // Test the bytes a slicer receives, independently of the CSG kernel. Every
 // undirected edge must have exactly two opposing uses in the final STL.
-function inspect(piece: Piece, plate = false) {
-  const buf = generate(m, piece, plate),
+function inspect(piece: Piece, plate = false, clearance?: number) {
+  const buf = generate(m, piece, plate, clearance),
     view = new DataView(buf.buffer)
   const triangles = view.getUint32(80, true)
   assert.equal(buf.length, 84 + triangles * 50)
@@ -70,6 +71,25 @@ function inspect(piece: Piece, plate = false) {
     : [...dims(piece), 9 + piece.height + (piece.coping ? 3 : 0)]
   high.forEach((n, i) => assert.ok(Math.abs(n - expected[i]) < 0.002, n + ' vs ' + expected[i]))
 }
+test('all fits change only the feet and retain closed, support-free solids', () => {
+  const tile = create('flat', 0, 0, 0, { length: 1, width: 1 })
+  const socket = generate(m, tile, true)
+  for (const clearance of clearances) {
+    inspect(tile, false, clearance)
+    inspect(create('quarter', 0, 0, 0, { length: 3, width: 2 }), false, clearance)
+    assert.deepEqual(generate(m, tile, true, clearance), socket)
+    const data = new DataView(generate(m, tile, false, clearance).buffer)
+    const xs = []
+    for (let offset = 84; offset < data.byteLength; offset += 50) {
+      for (const v of [12, 24, 36]) {
+        const z = data.getFloat32(offset + v + 8, true)
+        if (z > 0.5 && z < 3) xs.push(data.getFloat32(offset + v, true))
+      }
+    }
+    const width = Math.max(...xs) - Math.min(...xs)
+    assert.ok(Math.abs(width - (37.7 - 2 * clearance)) < 0.001)
+  }
+})
 for (const kind of kinds)
   test(kind + ' exports closed oriented millimetre solids', () => {
     const p = create(kind)

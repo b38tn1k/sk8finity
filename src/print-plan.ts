@@ -1,4 +1,5 @@
 import { create, span, PITCH, GAP, type Park, type Piece } from './model'
+import { fits } from './printers'
 export type Part = { name: string; piece: Piece; plate: boolean; count: number; locations: number[][] }
 export type PlanOptions = {
   bed: number
@@ -6,6 +7,8 @@ export type PlanOptions = {
   limit?: number
   combineFloor?: boolean
   combineBase?: boolean
+  clearance?: number
+  optimizeSeams?: boolean
   threeMF?: boolean
   margin?: number
   floor: boolean
@@ -17,20 +20,61 @@ export const filename = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'park'
-export const partName = (p: Piece, plate: boolean) =>
+export const partName = (p: Piece, plate: boolean, clearance = fits.Standard) =>
   [
     plate ? 'baseplate' : p.kind,
     p.length + 'x' + p.width,
     p.height ? p.height + 'mm' : '',
     p.kind === 'stairs' ? p.steps + 'steps' : '',
     p.coping ? 'coping' : '',
+    !plate && clearance !== fits.Standard ? 'fit' + clearance.toFixed(2) : '',
   ]
     .filter(Boolean)
     .join('-')
+
+// Score only seams crossed by wheels heading off a ramp. A gap or
+// another obstacle ends the run. The nearest crossings matter most.
+function crossingCost({ pieces, cols, rows }: Park, panels: Piece[]) {
+  const grid = new Uint16Array(cols * rows)
+  panels.forEach((p, i) => {
+    const [w, h] = span(p)
+    for (let y = p.y; y < p.y + h; y++) grid.fill(i + 1, y * cols + p.x, y * cols + p.x + w)
+  })
+  let cost = 0
+  for (const p of pieces) {
+    if (!['quarter', 'corner', 'bank', 'kicker', 'stairs', 'funbox'].includes(p.kind)) continue
+    const [w, h] = span(p)
+    const exits = [p.turn]
+    if (p.kind === 'funbox') exits.push((p.turn + 2) % 4)
+    if (p.kind === 'corner') exits.push((p.turn + 1) % 4)
+    for (const exit of exits) {
+      const [dx, dy] = [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ][exit]
+      for (let lane = 0; lane < (dx ? h : w); lane++) {
+        let x = p.x + (dx ? (dx > 0 ? w : -1) : lane)
+        let y = p.y + (dy ? (dy > 0 ? h : -1) : lane)
+        let previous = 0
+        for (let step = 0; step <= 4; step++, x += dx, y += dy) {
+          if (x < 0 || x >= cols || y < 0 || y >= rows) break
+          const panel = grid[y * cols + x]
+          if (!panel) break
+          if (previous && previous !== panel) cost += 5 - step
+          previous = panel
+        }
+      }
+    }
+  }
+  return cost
+}
+
 export function printPlan(park: Park, opts: PlanOptions) {
   const parts: Part[] = []
   const add = (p: Piece, plate = false) => {
-    const name = partName(p, plate)
+    const name = partName(p, plate, opts.clearance)
     const part = parts.find((t) => t.name === name) ?? { piece: p, name, plate, count: 0, locations: [] }
     if (!part.count) parts.push(part)
     part.count++
@@ -93,6 +137,7 @@ export function printPlan(park: Park, opts: PlanOptions) {
             ),
           )
         }
+      if (!plate && cap > 1 && opts.optimizeSeams !== false) seam += crossingCost(park, panels)
       return { panels, seam }
     }
     let best = sweep(a, b, false, false)
@@ -130,7 +175,7 @@ export function oversize(part: Part, bed: number, depth = bed) {
 }
 export const stlName = (p: Part) => p.name + '-qty' + p.count + '.stl'
 
-export function assembly(park: Park, parts: Part[]) {
+export function assembly(park: Park, parts: Part[], newCount = parts.length) {
   const layers = parts.some((p) => p.plate) ? [false, true] : [false]
   const height = park.rows + 2
   const maps = layers.map((plate, i) => {
@@ -141,7 +186,8 @@ export function assembly(park: Park, parts: Part[]) {
           : part.locations
               .map(([x, y, angle]) => {
                 const [w, h] = span({ ...part.piece, turn: angle / 90 })
-                return `<rect x="${x}" y="${park.rows - y - h}" width="${w}" height="${h}" fill="hsl(${(index * 137) % 360},65%,78%)" stroke="#18181e" stroke-width=".04"/><text x="${x + w / 2}" y="${park.rows - y - h / 2 + 0.15}" text-anchor="middle">${index + 1}</text>`
+                const color = index < newCount ? `hsl(${(index * 137) % 360},65%,78%)` : '#d4d4db'
+                return `<rect x="${x}" y="${park.rows - y - h}" width="${w}" height="${h}" fill="${color}" stroke="#18181e" stroke-width=".04"/><text x="${x + w / 2}" y="${park.rows - y - h / 2 + 0.15}" text-anchor="middle">${index + 1}</text>`
               })
               .join(''),
       )
