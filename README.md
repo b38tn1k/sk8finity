@@ -1,0 +1,49 @@
+# sk8finity
+
+Build a modular Gridfinity fingerboard park, inspect it from the air or at board height, and print the parts. The app runs in the browser. The generated sky, fonts, textures and geometry kernel ship with the build.
+
+## Run locally
+
+Use Node 22.12+ or Node 24 and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. A WebGL 2 browser with hardware acceleration works best. No API keys, account, Vercel CLI or database are needed.
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+The production output is a static site in `dist/`. Vercel uses the Vite settings in `vercel.json`. Use an HTTP server to preview it so the worker and WASM module load correctly.
+
+## Build a line
+
+- Click the park name for grid dimensions, six layouts and JSON save/open. A working copy is saved to this browser on this origin. Download a project file to move between localhost, a Vercel domain and your own domain.
+- Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use matching length, height and coping to join straight quarter pipes and bowl corners.
+- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The sky menu switches the environment, pixel rendering and 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
+- Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Flight is a free camera with no collision physics.
+- F frames the park. R rotates. D starts a copy. Arrow keys nudge. Delete removes the selection. G toggles the grid. Escape cancels placement. Use Ctrl/Cmd+Z to undo and Shift+Ctrl/Cmd+Z to redo.
+
+## Print
+
+Select a piece and use **Export STL → Selected piece** for a single binary STL. **Full park** downloads a ZIP with one STL per unique shape, a CSV counting the required copies and giving grid positions and rotations, an editable park file and notes. Rotation is counterclockwise from the part's exported orientation, around its centre, with coordinates measured from the lower-left of the board to the lower-left of the rotated footprint.
+
+Flat fill and open Gridfinity baseplate panels are optional. They are divided into rectangles for the selected usable bed area. Individual obstacles stay intact. Reduce any oversized part or use a larger printer. Colours, scene props, stickers and the reference deck are visual aids. Coping prints as part of the ramp. A horizontal rail will generally need supports.
+
+All dimensions are millimetres. The target interface follows the [Gridfinity community reference](https://gridfinity.xyz/specification/), using 42 mm pitch and 0.5 mm total clearance on each piece. Each cell has a 4.75 mm foot with bevels and rounded corners. The common riding surface is 9 mm above the foot bottom. The included baseplate uses a skeleton socket without magnets or clips. Individual plates can be fixed to a flat backing to prevent drift.
+
+**Print a small test first.** Try two 1×1 flat tiles on the intended plate, then a transition next to a flat. Check the seam with real wheels. The geometry has been mesh-tested, but printer tolerances, ride quality, stiffness and fit require physical trials. Keep model scale at 100% in your slicer.
+
+## Source map
+
+- `src/model.ts` defines layouts, shared parametric profiles, collision checks and project validation.
+- `src/view.ts`, `meshes.ts` and `art.ts` render original low-poly geometry, the city panorama and camera controls with Three.js.
+- `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
+- `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
+
+The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. All scene art is procedural.

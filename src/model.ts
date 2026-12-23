@@ -1,0 +1,276 @@
+export const PITCH = 42
+export const GAP = 0.5
+export const FLOOR = 9 // measured from foot bottom
+export const FOOT = 4.75
+export const palette = ['#ff5928', '#b8f343', '#3dd8d1', '#a692ff', '#fb6cac', '#8995ad']
+export const names = {
+  quarter: 'Quarter pipe',
+  corner: 'Bowl corner',
+  bank: 'Bank',
+  kicker: 'Kicker',
+  stairs: 'Stairs',
+  rail: 'Flat rail',
+  ledge: 'Grind box',
+  funbox: 'Funbox',
+  pad: 'Manual pad',
+  platform: 'Platform',
+  flat: 'Flat tile',
+}
+export type Kind = keyof typeof names
+export const kinds = Object.keys(names) as Kind[]
+export const skies = ['Sunset', 'Midnight', 'Daybreak'] as const
+export type Sky = (typeof skies)[number]
+export type Piece = {
+  id: string
+  kind: Kind
+  x: number
+  y: number
+  turn: number
+  length: number
+  width: number
+  height: number
+  steps: number
+  coping: boolean
+  color: number
+}
+export type Park = { version: 1; name: string; cols: number; rows: number; sky: Sky; pieces: Piece[] }
+export type Mode = 'orbit' | 'fly' | 'top'
+const defaults: Record<Kind, number[]> = {
+  quarter: [4, 4, 84, 0],
+  corner: [4, 4, 84, 3],
+  bank: [4, 4, 63, 2],
+  kicker: [3, 3, 42, 1],
+  stairs: [4, 4, 56, 3],
+  rail: [4, 2, 35, 1],
+  ledge: [4, 2, 35, 0],
+  funbox: [5, 3, 35, 0],
+  pad: [4, 3, 14, 2],
+  platform: [3, 3, 56, 5],
+  flat: [3, 3, 0, 5],
+}
+let seq = 0
+export const uid = () => Date.now().toString(36) + '-' + (++seq).toString(36)
+export function create(kind: Kind, x = 0, y = 0, turn = 0, changes: Partial<Piece> = {}): Piece {
+  const [length, width, height, color] = defaults[kind]
+  return {
+    id: uid(),
+    kind,
+    x,
+    y,
+    turn,
+    length,
+    width,
+    height,
+    color,
+    steps: 4,
+    coping: hasCoping(kind),
+    ...changes,
+  }
+}
+export const hasCoping = (k: Kind) => k === 'quarter' || k === 'corner'
+export const obstacle = (k: Kind) => ['ledge', 'rail', 'pad'].includes(k)
+export const span = (p: Piece) => (p.turn % 2 ? [p.width, p.length] : [p.length, p.width])
+export const dims = (p: Piece) => [p.length * PITCH - GAP, p.width * PITCH - GAP]
+export const contact = (a: Piece, b: Piece) => {
+  const [w, h] = span(a),
+    [u, v] = span(b)
+  return a.x < b.x + u && b.x < a.x + w && a.y < b.y + v && b.y < a.y + h
+}
+export function fits(park: Park, p: Piece) {
+  const [w, h] = span(p)
+  return (
+    p.x >= 0 &&
+    p.y >= 0 &&
+    p.x + w <= park.cols &&
+    p.y + h <= park.rows &&
+    !park.pieces.some((q) => q.id !== p.id && contact(q, p))
+  )
+}
+export function findSpace(park: Park, p: Piece) {
+  let best: Piece | undefined,
+    dist = Infinity
+  for (let y = 0; y < park.rows; y++)
+    for (let x = 0; x < park.cols; x++) {
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (d < dist && fits(park, { ...p, x, y })) {
+        best = { ...p, x, y }
+        dist = d
+      }
+    }
+  return best
+}
+export function limit(p: Piece) {
+  if (p.kind === 'flat') return 0
+  if (p.kind === 'rail') return 70
+  if (p.kind === 'pad') return 42
+  if (p.kind === 'ledge') return 84
+  if (p.kind === 'platform') return 168
+  return Math.min(168, p.length * 28)
+}
+export const minLength = (k: Kind) => (k === 'flat' || k === 'platform' ? 1 : k === 'funbox' ? 3 : 2)
+export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+export function starter(): Park {
+  return {
+    version: 1,
+    name: 'Rooftop Run',
+    sky: 'Sunset',
+    cols: 16,
+    rows: 10,
+    pieces: [
+      create('quarter', 0, 0, 0, { width: 5 }),
+      create('bank', 0, 6, 0, { width: 4, height: 63, color: 3 }),
+      create('quarter', 12, 5, 2, { width: 5, height: 84, color: 0 }),
+      create('stairs', 12, 0, 2, { width: 4, height: 49, color: 2 }),
+      create('rail', 6, 2, 0, { length: 5, height: 35 }),
+      create('funbox', 5, 6, 0, { length: 5, width: 3, height: 35, color: 1 }),
+    ],
+  }
+}
+export function bowl(type: 0 | 1 | 2): Park {
+  const n = type ? 12 : 8,
+    m = type === 2 ? 12 : 8
+  const q = (x: number, y: number, t: number) => create('quarter', x, y, t, { color: 2 })
+  const pieces = [
+    create('corner', 0, 0, 0),
+    create('corner', n - 4, 0, 1),
+    create('corner', n - 4, m - 4, 2),
+    create('corner', 0, m - 4, 3),
+  ]
+  if (type) pieces.push(q(4, 0, 1), q(4, m - 4, 3))
+  if (type === 2) pieces.push(q(0, 4, 0), q(8, 4, 2))
+  return {
+    version: 1,
+    name: ['Round Pool', 'Capsule Bowl', 'Deep End'][type],
+    sky: 'Sunset',
+    cols: n,
+    rows: m,
+    pieces,
+  }
+}
+export function mini(): Park {
+  return {
+    version: 1,
+    name: 'Mini Ramp',
+    sky: 'Daybreak',
+    cols: 12,
+    rows: 4,
+    pieces: [create('quarter'), create('quarter', 8, 0, 2)],
+  }
+}
+export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
+export const presets = [
+  ['Rooftop Run', starter],
+  ['Mini Ramp', mini],
+  ['Round Pool', () => bowl(0)],
+  ['Capsule Bowl', () => bowl(1)],
+  ['Deep End', () => bowl(2)],
+  ['Empty grid', blank],
+] as const
+
+// x runs from the high end towards the toe. This exact profile also drives
+// the radial bowl cutter and both the print and real-time geometries.
+export type Point = [number, number]
+export function profile(p: Piece, N = 48): Point[] {
+  const [l] = dims(p),
+    h = p.height
+  const deck = Math.min(42, l / 4),
+    run = l - 2 * deck
+  if (hasCoping(p.kind)) {
+    const points: Point[] = [[0, h]]
+    for (let i = 0; i <= N; i++) {
+      const a = (i * Math.PI) / (2 * N)
+      points.push([deck + run * (1 - Math.cos(a)), h * (1 - Math.sin(a))])
+    }
+    points.push([l, 0])
+    return points
+  }
+  if (p.kind === 'bank')
+    return [
+      [0, h],
+      [deck, h],
+      [l - 6, 0],
+      [l, 0],
+    ]
+  if (p.kind === 'kicker') {
+    return Array.from({ length: N + 1 }, (_, i) => [(l * i) / N, h * (1 - i / N) ** 1.6] as Point)
+  }
+  if (p.kind === 'stairs') {
+    const pts: Point[] = [[0, h]]
+    for (let i = 0; i < p.steps; i++) {
+      const x = deck + (i * (l - deck)) / p.steps
+      pts.push([x, (h * (p.steps - i)) / p.steps], [x, (h * (p.steps - i - 1)) / p.steps])
+    }
+    return [...pts, [l, 0]]
+  }
+  if (p.kind === 'funbox')
+    return [
+      [0, 0],
+      [l * 0.32, h],
+      [l * 0.68, h],
+      [l, 0],
+    ]
+  if (p.kind === 'platform')
+    return [
+      [0, h],
+      [l, h],
+    ]
+  return [
+    [0, 0],
+    [l, 0],
+  ]
+}
+export function feature(p: Piece) {
+  const [l, w] = dims(p)
+  const width = p.kind === 'ledge' ? Math.min(42, w * 0.66) : w * 0.75
+  return { x: 8, y: (w - width) / 2, l: l - 16, w: width, h: p.height }
+}
+export function parsePark(raw: unknown): Park {
+  const p = raw as Park
+  const int = (x: number, a: number, b: number) => Number.isInteger(x) && x >= a && x <= b
+  if (
+    !p ||
+    p.version !== 1 ||
+    typeof p.name !== 'string' ||
+    !skies.includes(p.sky) ||
+    !Array.isArray(p.pieces) ||
+    !int(p.cols, 4, 32) ||
+    !int(p.rows, 4, 32) ||
+    p.pieces.length > p.cols * p.rows
+  )
+    throw Error('Invalid sk8finity park')
+  const park: Park = {
+    version: 1,
+    name: p.name.trim().slice(0, 48) || 'New Park',
+    cols: p.cols,
+    rows: p.rows,
+    sky: p.sky,
+    pieces: [],
+  }
+  for (const q of p.pieces) {
+    if (
+      !q ||
+      !kinds.includes(q.kind) ||
+      typeof q.id !== 'string' ||
+      q.id.length > 90 ||
+      !q.id ||
+      park.pieces.some((k) => k.id === q.id) ||
+      !int(q.turn, 0, 3) ||
+      !int(q.x, 0, 32) ||
+      !int(q.y, 0, 32) ||
+      !int(q.length, minLength(q.kind), 10) ||
+      !int(q.width, 1, 10) ||
+      !int(q.color, 0, palette.length - 1) ||
+      typeof q.coping !== 'boolean' ||
+      (!hasCoping(q.kind) && q.coping) ||
+      !int(q.steps, 2, 8) ||
+      !int(q.height, q.kind === 'flat' ? 0 : 7, limit(q)) ||
+      q.height % 7 !== 0 ||
+      (q.kind === 'corner' && q.width !== q.length) ||
+      !fits(park, q)
+    )
+      throw Error('Invalid or overlapping park pieces')
+    const { kind, id, x, y, turn, length, width, color, coping, steps, height } = q
+    park.pieces.push({ kind, id, x, y, turn, length, width, color, coping, steps, height })
+  }
+  return park
+}

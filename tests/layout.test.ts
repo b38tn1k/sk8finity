@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { create, parsePark, presets, starter, bowl, fits, findSpace, span } from '../src/model'
+import { printPlan, oversize } from '../src/print-plan'
+test('all preset files round-trip and fit', () => {
+  for (const [, preset] of presets) {
+    const park = preset()
+    assert.deepEqual(parsePark(JSON.parse(JSON.stringify(park))), park)
+    for (const p of park.pieces) assert.ok(fits(park, p))
+  }
+})
+test('rejects overlaps, invalid numbers and unusable profiles', () => {
+  const p = starter()
+  assert.throws(() => parsePark({ ...p, pieces: [...p.pieces, create('corner')] }))
+  for (const patch of [
+    { steps: 0 },
+    { width: -1 },
+    { length: 100 },
+    { turn: 4 },
+    { x: NaN },
+    { height: 54 },
+    { id: null },
+    { kind: 'unknown' },
+  ]) {
+    assert.throws(() => parsePark({ ...p, pieces: [{ ...p.pieces[0], ...patch }] }))
+  }
+  assert.throws(() => parsePark({ ...p, pieces: [create('corner', 0, 0, 0, { width: 5 })] }))
+  assert.equal(findSpace(bowl(0), create('rail')), undefined)
+  assert.ok(findSpace(p, create('rail')))
+})
+test('full kits tile every cell exactly once per layer, including rotated pieces', () => {
+  for (const [, preset] of presets)
+    for (const bed of [120, 180, 220, 256, 420]) {
+      const park = preset(),
+        plan = printPlan(park, { floor: true, plates: true, bed })
+      const layers = [new Uint8Array(park.rows * park.cols), new Uint8Array(park.rows * park.cols)]
+      for (const part of plan) {
+        if (part.plate || part.piece.kind === 'flat') assert.ok(!oversize(part, bed))
+        assert.equal(part.count, part.locations.length)
+        for (const [x, y, angle] of part.locations) {
+          const [a, b] = span({ ...part.piece, turn: angle / 90 })
+          for (let i = x; i < x + a; i++)
+            for (let j = y; j < y + b; j++) layers[Number(part.plate)][i + park.cols * j]++
+        }
+      }
+      for (const layer of layers) assert.ok(layer.every((k) => k === 1))
+    }
+})
+test('rotations deduplicate but a selected export has only one part', () => {
+  const park = bowl(2)
+  const opts = { floor: true, plates: false, bed: 220 }
+  const plan = printPlan(park, opts)
+  assert.deepEqual(
+    plan.map((p) => p.count),
+    [4, 4, 1],
+  )
+  const one = printPlan(park, { ...opts, selected: park.pieces[1].id })
+  assert.equal(one.length, 1)
+  assert.equal(one[0].count, 1)
+})

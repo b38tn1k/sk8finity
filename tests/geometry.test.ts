@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import Module from 'manifold-3d'
+import { create, dims, profile, kinds, limit, minLength, type Piece } from '../src/model'
+import { generate } from '../src/solid'
+
+const m = await Module()
+m.setup()
+
+// Test the bytes a slicer receives, independently of the CSG kernel. Every
+// undirected edge must have exactly two opposing uses in the final STL.
+function inspect(piece: Piece, plate = false) {
+  const buf = generate(m, piece, plate),
+    view = new DataView(buf.buffer)
+  const triangles = view.getUint32(80, true)
+  assert.equal(buf.length, 84 + triangles * 50)
+  const ids = new Map<string, number>(),
+    edges = new Map<number, number>()
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
+  let volume = 0
+  for (let i = 0; i < triangles; i++) {
+    const at = 84 + i * 50 + 12
+    const pts = [0, 1, 2].map((j) => [0, 1, 2].map((k) => view.getFloat32(at + j * 12 + k * 4, true)))
+    const [a, b, c] = pts
+    volume +=
+      a[0] * (b[1] * c[2] - b[2] * c[1]) +
+      a[1] * (b[2] * c[0] - b[0] * c[2]) +
+      a[2] * (b[0] * c[1] - b[1] * c[0])
+    const ix = pts.map((v) => {
+      for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(v[k], low[k])
+        high[k] = Math.max(v[k], high[k])
+      }
+      const str = v.join('/')
+      if (!ids.has(str)) ids.set(str, ids.size)
+      return ids.get(str)!
+    })
+    for (let j = 0; j < 3; j++) {
+      const from = ix[j],
+        to = ix[(j + 1) % 3]
+      const edge = Math.min(from, to) * 1e7 + Math.max(from, to),
+        dir = from < to ? 1 : -1
+      const prev = edges.get(edge)
+      if (prev === undefined) edges.set(edge, dir)
+      else {
+        assert.equal(prev, -dir)
+        edges.set(edge, 0)
+      }
+    }
+  }
+  assert.ok(volume > 0)
+  for (const n of edges.values()) assert.equal(n, 0)
+  assert.deepEqual(low, [0, 0, 0])
+  const expected = plate
+    ? [piece.length * 42, piece.width * 42, 4.85]
+    : [...dims(piece), 9 + piece.height + (piece.coping ? 3 : 0)]
+  high.forEach((n, i) => assert.ok(Math.abs(n - expected[i]) < 0.002, n + ' vs ' + expected[i]))
+}
+for (const kind of kinds)
+  test(kind + ' exports closed oriented millimetre solids', () => {
+    const p = create(kind)
+    inspect(p)
+    const length = minLength(kind)
+    const tiny = {
+      ...p,
+      length,
+      width: kind === 'corner' ? length : 1,
+      height: kind === 'flat' ? 0 : 7,
+      steps: 8,
+      coping: false,
+    }
+    inspect(tiny)
+    inspect({ ...p, height: limit(p), steps: 7 })
+  })
+test('open-bottom panel exports closed walls', () =>
+  inspect(create('flat', 0, 0, 0, { length: 5, width: 4 }), true))
+test('corner and straight have identical seam profiles', () => {
+  for (let length = 2; length <= 10; length++)
+    for (const height of [14, 42, 56]) {
+      const corner = create('corner', 0, 0, 0, { length, width: length, height })
+      const straight = create('quarter', 0, 0, 0, { length, width: 3, height })
+      const points = profile(corner)
+      assert.deepEqual(points, profile(straight))
+      assert.equal(points.at(-1)![1], 0)
+      assert.equal(points[1][1], height)
+      for (let i = 1; i < points.length; i++)
+        assert.ok(points[i][0] >= points[i - 1][0] && points[i][1] <= points[i - 1][1])
+    }
+})
