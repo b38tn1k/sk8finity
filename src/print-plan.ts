@@ -1,6 +1,17 @@
 import { create, span, PITCH, GAP, type Park, type Piece } from './model'
 export type Part = { name: string; piece: Piece; plate: boolean; count: number; locations: number[][] }
-export type PlanOptions = { bed: number; floor: boolean; plates: boolean; selected?: string }
+export type PlanOptions = {
+  bed: number
+  depth?: number
+  limit?: number
+  combineFloor?: boolean
+  combineBase?: boolean
+  threeMF?: boolean
+  margin?: number
+  floor: boolean
+  plates: boolean
+  selected?: string
+}
 export const filename = (s: string) =>
   s
     .toLowerCase()
@@ -25,39 +36,117 @@ export function printPlan(park: Park, opts: PlanOptions) {
     part.count++
     part.locations.push([p.x, p.y, p.turn * 90])
   }
-  for (const p of park.pieces) if (!opts.selected || p.id === opts.selected) add(p)
-  const max = Math.max(1, Math.min(10, Math.floor(opts.bed / PITCH)))
-  function tile(plate: boolean) {
-    const used = Array.from({ length: park.rows }, () => new Uint8Array(park.cols))
-    function mark(p: Piece) {
-      const [a, b] = span(p)
-      for (let y = p.y; y < p.y + b; y++) used[y].fill(1, p.x, p.x + a)
-    }
-    if (!plate) park.pieces.forEach(mark)
-    for (let y = 0; y < park.rows; y++)
-      for (let x = 0; x < park.cols; x++) {
-        if (used[y][x]) continue
-        let width = 0,
-          length = 0,
-          free = max
-        for (let j = y; j < Math.min(y + max, park.rows); j++) {
-          let i = 0
-          while (i < free && i + x < park.cols && !used[j][x + i]) i++
-          free = i
-          if (free * (j - y + 1) > width * length) {
-            length = free
-            width = j - y + 1
-          }
-          if (!free) break
-        }
-        const q = create('flat', x, y, 0, { length, width })
-        mark(q)
-        add(q, plate)
-      }
+  if (opts.selected) {
+    const selected = park.pieces.find((p) => p.id === opts.selected)
+    if (selected) add(selected)
+    return parts
   }
-  if (!opts.selected && opts.floor) tile(false)
-  if (!opts.selected && opts.plates) tile(true)
+  for (const p of park.pieces) if (p.kind !== 'flat') add(p)
+
+  function tile(plate: boolean) {
+    const combine = plate ? opts.combineBase : opts.combineFloor
+    const cap = combine === false ? 1 : (opts.limit ?? 10)
+    const [a, b] = capacity(opts, cap)
+    // Try both bed orientations and sweep directions. Total perimeter counts
+    // each interior seam twice, while the outer boundary is fixed.
+    function sweep(w: number, h: number, reverseX: boolean, reverseY: boolean) {
+      const { cols, rows } = park
+      const used = Array.from({ length: rows }, () =>
+        new Uint8Array(cols).fill(Number(!plate && !opts.floor)),
+      )
+      if (!plate)
+        for (const p of park.pieces) {
+          const [dx, dy] = span(p)
+          const x = reverseX ? cols - p.x - dx : p.x
+          const y = reverseY ? rows - p.y - dy : p.y
+          for (let j = y; j < y + dy; j++) used[j].fill(Number(p.kind !== 'flat'), x, x + dx)
+        }
+      const panels: Piece[] = []
+      let seam = 0
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < cols; x++) {
+          if (used[y][x]) continue
+          let length = 0,
+            width = 0,
+            free = Math.min(w, cols - x)
+          for (let j = y; j < Math.min(rows, y + h); j++) {
+            let i = 0
+            while (i < free && !used[j][x + i]) i++
+            if (!i) break
+            free = i
+            const d = j - y + 1
+            if (i * d > length * width || (i * d === length * width && i + d < length + width)) {
+              length = i
+              width = d
+            }
+          }
+          for (let j = y; j < y + width; j++) used[j].fill(1, x, x + length)
+          seam += length + width
+          const swap = a >= b ? length < width : length > width
+          panels.push(
+            create(
+              'flat',
+              reverseX ? cols - x - length : x,
+              reverseY ? rows - y - width : y,
+              swap ? 1 : 0,
+              swap ? { length: width, width: length } : { length, width },
+            ),
+          )
+        }
+      return { panels, seam }
+    }
+    let best = sweep(a, b, false, false)
+    for (const [w, h] of a === b
+      ? [[a, b]]
+      : [
+          [a, b],
+          [b, a],
+        ]) {
+      for (let mask = 0; mask < (plate ? 1 : 4); mask++) {
+        if (!mask && w === a) continue
+        const next = sweep(w, h, !!(mask & 1), !!(mask & 2))
+        if (
+          next.panels.length < best.panels.length ||
+          (next.panels.length === best.panels.length && next.seam < best.seam)
+        )
+          best = next
+      }
+    }
+    for (const panel of best.panels) add(panel, plate)
+  }
+  if (opts.floor || park.pieces.some((p) => p.kind === 'flat')) tile(false)
+  if (opts.plates) tile(true)
   return parts
 }
-export const oversize = ({ piece: p, plate }: Part, bed: number) =>
-  Math.max(p.length, p.width) * PITCH - (plate ? 0 : GAP) > bed
+export function capacity(opts: Pick<PlanOptions, 'bed' | 'depth' | 'limit'>, cap = opts.limit ?? 10) {
+  return [opts.bed, opts.depth ?? opts.bed].map((n) => Math.max(1, Math.min(10, cap, Math.floor(n / PITCH))))
+}
+export function footprint({ piece: p, plate }: Part) {
+  return [p.length, p.width].map((n) => n * PITCH - (plate ? 0 : GAP))
+}
+export function oversize(part: Part, bed: number, depth = bed) {
+  const [w, h] = footprint(part)
+  return (w > bed || h > depth) && (h > bed || w > depth)
+}
+export const stlName = (p: Part) => p.name + '-qty' + p.count + '.stl'
+
+export function assembly(park: Park, parts: Part[]) {
+  const layers = parts.some((p) => p.plate) ? [false, true] : [false]
+  const height = park.rows + 2
+  const maps = layers.map((plate, i) => {
+    const cells = parts
+      .map((part, index) =>
+        part.plate !== plate
+          ? ''
+          : part.locations
+              .map(([x, y, angle]) => {
+                const [w, h] = span({ ...part.piece, turn: angle / 90 })
+                return `<rect x="${x}" y="${park.rows - y - h}" width="${w}" height="${h}" fill="hsl(${(index * 137) % 360},65%,78%)" stroke="#18181e" stroke-width=".04"/><text x="${x + w / 2}" y="${park.rows - y - h / 2 + 0.15}" text-anchor="middle">${index + 1}</text>`
+              })
+              .join(''),
+      )
+      .join('')
+    return `<g transform="translate(0 ${i * height + 1})"><text y="-.25">${plate ? 'Baseplates' : 'Top'}</text>${cells}</g>`
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-.1 0 ${park.cols + 0.2} ${height * layers.length}" font-family="sans-serif" font-size=".42"><rect x="-.1" width="100%" height="100%" fill="white"/>${maps.join('')}</svg>`
+}
