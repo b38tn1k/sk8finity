@@ -2,7 +2,7 @@ import tracks from './soundtrack.json'
 
 export type Song = (typeof tracks)[number]
 export const record = tracks
-export const albumPage = 'https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1'
+export const albumPage = 'https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1-expanded'
 const storage = 'https://wxfcf0h1vtvych0t.public.blob.vercel-storage.com/'
 export const asset = (file: string) =>
   file.startsWith(storage + 'rotation/') || file.startsWith('data:image/')

@@ -27,7 +27,7 @@ The park editor builds to `dist/`. Vercel uses the Vite settings in `vercel.json
 
 ## sk8finity FM
 
-[Get the album](https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1) · [Royal Chant](https://royalchant.bandcamp.com/) · [drunk on a bike](https://doab.bandcamp.com/) · [B38TN1K](https://b38tn1k.bandcamp.com/)
+[Get the album](https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1-expanded) · [Royal Chant](https://royalchant.bandcamp.com/) · [drunk on a bike](https://doab.bandcamp.com/) · [B38TN1K](https://b38tn1k.bandcamp.com/)
 
 Play starts a shuffled queue. Click the cover to browse the playlist, filter by artist, skip, seek or follow the current track to Bandcamp. Turn shuffle off for album order. The player remembers the volume and artist filter on this device and starts paused every time.
 
