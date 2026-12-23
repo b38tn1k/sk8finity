@@ -10,6 +10,7 @@ import {
   Pointer,
   Move3d,
   Keyboard,
+  Radio,
 } from 'lucide-react'
 import { names, type Park, type Piece } from './model'
 import { filename, printPlan, oversize } from './print-plan'
@@ -231,6 +232,14 @@ export function HelpDialog({ close }: { close: () => void }) {
       <p>
         Drag the background to orbit. Right-drag to pan. Scroll or pinch to zoom. In Fly, drag to look,
         use WASD to move, Q and E for elevation, and Shift for speed.
+      </p>
+      <h3>
+        <Radio /> sk8finity FM
+      </h3>
+      <p>
+        Press play to start the shuffled soundtrack. Open the cover for the playlist, artist filter,
+        volume and Bandcamp links. Turn shuffle off for album order. Closing the player keeps the music
+        going.
       </p>
       <h3>
         <Keyboard /> Keys

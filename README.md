@@ -23,7 +23,21 @@ npm run build
 npm run preview
 ```
 
-The production output is a static site in `dist/`. Vercel uses the Vite settings in `vercel.json`. Use an HTTP server to preview it so the worker and WASM module load correctly.
+The park editor builds to `dist/`. Vercel uses the Vite settings in `vercel.json`. Use an HTTP server to preview it so the worker and WASM module load correctly. Park editing and STL export run in the browser.
+
+## sk8finity FM
+
+[Get the album](https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1) · [Royal Chant](https://royalchant.bandcamp.com/) · [drunk on a bike](https://doab.bandcamp.com/) · [B38TN1K](https://b38tn1k.bandcamp.com/)
+
+Play starts a shuffled queue. Click the cover to browse the playlist, filter by artist, skip, seek or follow the current track to Bandcamp. Turn shuffle off for album order. The player remembers the volume and artist filter on this device and starts paused every time.
+
+The release ZIP includes the MP3s, cover, liner notes and an offline M3U8 playlist. The separate streaming playlist uses Vercel Blob. The release tag stores the MP3s with Git LFS in `soundtrack/` so a normal checkout of `main` stays small. Music and original artwork belong to the respective artists.
+
+### Adding a track to the live station
+
+Drop a tagged MP3 in the public `rotation/` folder in the connected `sk8finity-radio` Blob store. Include title, artist and album tags. Use one of the three artist names above. Add a JPEG or PNG front cover (under 300 KB) and the track's Bandcamp URL in the ID3 `WOAS` field. Missing links fall back to the artist's page. The station refreshes on a new visit after the cache expires, usually within ten minutes.
+
+The optional Vercel function `api/radio.mjs` reads only that folder and keeps storage credentials on the server. It checks the first 100 entries and reads up to 1 MiB of each MP3 for tags. The published album in `src/soundtrack.json` is available independently of bonus tracks, including in the local editor. Playback and cover art need an internet connection. The editor makes no audio request until you choose to play.
 
 ## Build a line
 

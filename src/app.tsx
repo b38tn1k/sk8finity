@@ -77,6 +77,7 @@ import {
 } from './model'
 import { ParkDialog, PresetsDialog } from './park-dialog'
 import { HelpDialog, PrintDialog, save } from './dialogs'
+import { RadioPlayer } from './radio-player'
 import { filename } from './print-plan'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -620,6 +621,7 @@ function App() {
               {focus ? <Minimize /> : <Maximize />}
             </button>
           </div>
+          <RadioPlayer />
           <div className="lower">
             <button
               className="boardtag dark"
@@ -627,7 +629,9 @@ function App() {
               title="Park setup · rename or resize"
             >
               <LayoutGrid />
-              {park.cols} × {park.rows}
+              <span className="grid-size">
+                {park.cols} × {park.rows}
+              </span>
               <i />
               {park.cols * 42} × {park.rows * 42} mm
               <Settings2 />
