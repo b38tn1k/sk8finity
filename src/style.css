@@ -1801,3 +1801,35 @@ dialog.wide-dialog {
     font-size: 9px;
   }
 }
+.bed-fields,
+.bed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bed-fields label {
+  margin: 0;
+}
+.bed-options summary {
+  cursor: pointer;
+  color: var(--lime);
+  padding: 9px 0;
+  font-size: 14px;
+}
+.bed-grid {
+  max-height: 240px;
+  overflow: auto;
+}
+.bed-grid figure {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+}
+.bed-grid svg {
+  background: #101118;
+  width: 100%;
+  height: 100px;
+}
+.formrow select {
+  min-width: 0;
+}
