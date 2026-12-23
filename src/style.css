@@ -1251,6 +1251,11 @@ footer {
 .credit-author a {
   gap: 1px;
 }
+.credit-author a > span {
+  color: #b1b2c3;
+  font-weight: 500;
+  margin-right: 2px;
+}
 .skymenu {
   width: 186px;
   max-height: calc(100dvh - 325px);
@@ -1261,7 +1266,7 @@ footer {
 .hud-right:has(.skymenu) {
   z-index: 5;
 }
-@media (max-width: 730px) {
+@media (max-width: 880px) {
   .credits {
     font-size: 11px;
     line-height: 1.5;

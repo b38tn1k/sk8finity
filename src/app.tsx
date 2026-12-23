@@ -865,6 +865,12 @@ function App() {
                 <ArrowUpRight />
               </a>
             </span>
+            <span className="credit-author">
+              <a href="https://b38tn1k.com" target="_blank" rel="noopener noreferrer">
+                <span>tokens spent by</span> B38TN1K
+                <ArrowUpRight />
+              </a>
+            </span>
           </div>
           <div className="source-links">
             <a href="https://github.com/b38tn1k/sk8finity" target="_blank" rel="noopener noreferrer">
