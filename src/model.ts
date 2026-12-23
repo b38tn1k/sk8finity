@@ -15,6 +15,8 @@ export const names = {
   pad: 'Manual pad',
   platform: 'Platform',
   flat: 'Flat tile',
+  punji: 'Punji Sticks',
+  pavement: 'Broken Pavement',
 }
 export type Kind = keyof typeof names
 export const kinds = Object.keys(names) as Kind[]
@@ -48,6 +50,8 @@ const defaults: Record<Kind, number[]> = {
   pad: [4, 3, 14, 2],
   platform: [3, 3, 56, 5],
   flat: [3, 3, 0, 5],
+  punji: [3, 2, 21, 0],
+  pavement: [4, 3, 14, 2],
 }
 let seq = 0
 export const uid = () => Date.now().toString(36) + '-' + (++seq).toString(36)
@@ -103,6 +107,7 @@ export function findSpace(park: Park, p: Piece) {
 export function limit(p: Piece) {
   if (p.kind === 'flat') return 0
   if (p.kind === 'rail') return 70
+  if (p.kind === 'punji' || p.kind === 'pavement') return 28
   if (p.kind === 'pad') return 42
   if (p.kind === 'ledge') return 84
   if (p.kind === 'platform') return 168
@@ -169,13 +174,50 @@ export function restorePark(value: unknown): Park {
   return layout(park) === layout(parsePark(rooftop())) ? starter() : park
 }
 export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
+export function wreckingYard(): Park {
+  return {
+    version: 1,
+    name: 'Wrecking Yard',
+    cols: 19,
+    rows: 8,
+    sky: 'Red Rock',
+    pieces: [
+      create('quarter', 0, 2),
+      create('quarter', 15, 2, 2, { color: 2 }),
+      create('pavement', 7, 1),
+      create('punji', 8, 5),
+      create('kicker', 4, 5, 2),
+      create('bank', 11, 4, 0),
+    ],
+  }
+}
+function pierPressure(): Park {
+  return {
+    version: 1,
+    name: 'Pier Pressure',
+    cols: 20,
+    rows: 10,
+    sky: 'Boardwalk',
+    pieces: [
+      create('quarter', 0, 1, 0, { color: 4 }),
+      create('quarter', 16, 5, 2, { color: 4 }),
+      create('ledge', 5, 6, 0, { length: 6, color: 2 }),
+      create('stairs', 16, 0, 2, { height: 42 }),
+      create('rail', 9, 2, 0, { length: 5 }),
+      create('bank', 0, 6, 0, { height: 42 }),
+      create('pad', 12, 6, 0, { color: 3 }),
+    ],
+  }
+}
 export const presets = [
   ['Warehouse 08', starter],
+  ['Wrecking Yard', wreckingYard],
   ['Rooftop Run', rooftop],
   ['Mini Ramp', mini],
   ['Round Pool', () => bowl(0)],
   ['Capsule Bowl', () => bowl(1)],
   ['Deep End', () => bowl(2)],
+  ['Pier Pressure', pierPressure],
   ['Empty grid', blank],
 ] as const
 

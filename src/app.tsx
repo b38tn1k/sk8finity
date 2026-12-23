@@ -2,6 +2,10 @@ import { useEffect, useRef, useState, useLayoutEffect, type CSSProperties } from
 import { createRoot } from 'react-dom/client'
 import {
   ChevronDown,
+  FolderOpen,
+  Save,
+  PanelsTopLeft,
+  Pencil,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -53,6 +57,7 @@ import { railSections } from './sections'
 import {
   starter,
   restorePark,
+  parsePark,
   names,
   palette,
   kinds,
@@ -70,7 +75,8 @@ import {
   type Park,
   type Mode,
 } from './model'
-import { ProjectDialog, HelpDialog, PrintDialog, save } from './dialogs'
+import { ParkDialog, PresetsDialog } from './park-dialog'
+import { HelpDialog, PrintDialog, save } from './dialogs'
 import { filename } from './print-plan'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -152,11 +158,12 @@ function App() {
   const [board, toggleBoard] = useState(true)
   const [focus, toggleFocus] = useState(false),
     [mobile, setMobile] = useState(false)
-  const [modal, show] = useState<null | 'export' | 'project' | 'help'>(null)
+  const [modal, show] = useState<null | 'export' | 'project' | 'help' | 'new' | 'presets'>(null)
   const [images, setImages] = useState<Record<string, string | undefined>>({})
   const [hint, setHint] = useState(''),
     [saved, setSaved] = useState(true),
     [error, setError] = useState('')
+  const openInput = useRef<HTMLInputElement>(null)
   const viewport = useRef<HTMLDivElement>(null),
     view = useRef<View | null>(null),
     tray = useRef<HTMLDivElement>(null)
@@ -168,6 +175,26 @@ function App() {
     clearTimeout(timer.current)
     setHint(text)
     timer.current = window.setTimeout(() => setHint(''), 2400)
+  }
+  function savePark() {
+    save(filename(park.name) + '.sk8.json', JSON.stringify(park, null, 2))
+    toast('Downloaded ' + filename(park.name) + '.sk8.json')
+  }
+  function setup(which: 'new' | 'project' | 'presets') {
+    cancel()
+    view.current?.movement.clear()
+    show(which)
+  }
+  async function openPark(file: File) {
+    try {
+      if (file.size > 2_000_000) throw Error()
+      const next = parsePark(JSON.parse(await file.text()))
+      cancel()
+      commit(next, true)
+      toast('Opened ' + next.name)
+    } catch {
+      toast('Could not open this file. Choose a sk8finity JSON project.')
+    }
   }
   function commit(next: Park, reset = false) {
     setHistory((a) => [...a.slice(-69), park])
@@ -329,7 +356,11 @@ function App() {
         }
         if (k === 's') {
           e.preventDefault()
-          save(filename(park.name) + '.sk8.json', JSON.stringify(park, null, 2))
+          savePark()
+        }
+        if (k === 'o') {
+          e.preventDefault()
+          if (!e.repeat) openInput.current?.click()
         }
         return
       }
@@ -395,18 +426,49 @@ function App() {
           sk<span>8</span>finity
         </a>
         <div className="slashbar" />
+        <nav className="file-tools" aria-label="Park files">
+          <button className="primary new-park" title="Create a new park" onClick={() => setup('new')}>
+            <Plus />
+            New
+          </button>
+          <button title="Browse park presets" onClick={() => setup('presets')}>
+            <PanelsTopLeft />
+            Presets
+          </button>
+          <button title="Open a park JSON file (Ctrl / ⌘ O)" onClick={() => openInput.current?.click()}>
+            <FolderOpen />
+            Open
+          </button>
+          <button title="Download editable park JSON (Ctrl / ⌘ S)" onClick={savePark}>
+            <Save />
+            Save
+          </button>
+          <input
+            type="file"
+            hidden
+            ref={openInput}
+            accept=".json,application/json"
+            aria-label="Open park JSON"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (file) void openPark(file)
+            }}
+          />
+        </nav>
+        <div className="sep file-divider" />
         <button
           className="project"
-          onClick={() => show('project')}
-          title="Park setup, layouts & project files"
+          onClick={() => setup('project')}
+          title="Park setup · rename or resize"
         >
           <span>{park.name}</span>
-          <ChevronDown />
+          <Pencil />
         </button>
         <span className="saved" title="Saved on this device">
           {saved ? (
             <>
-              <CheckCheck /> Saved locally
+              <CheckCheck /> Autosaved
             </>
           ) : (
             'Storage unavailable'
@@ -497,12 +559,15 @@ function App() {
               <button
                 className="dark skybutton"
                 title="Environment, reference deck and graphics"
-                aria-label={park.sky}
+                aria-label={'Environment: ' + park.sky}
                 aria-expanded={skyOpen}
                 onClick={() => showSky(!skyOpen)}
               >
                 <SkyIcon />
-                <span>{park.sky}</span>
+                <span>
+                  <small>Scene</small>
+                  {park.sky}
+                </span>
                 <ChevronDown />
               </button>
               {skyOpen && (
@@ -558,8 +623,8 @@ function App() {
           <div className="lower">
             <button
               className="boardtag dark"
-              onClick={() => show('project')}
-              title="Change board size or load a layout"
+              onClick={() => setup('project')}
+              title="Park setup · rename or resize"
             >
               <LayoutGrid />
               {park.cols} × {park.rows}
@@ -788,7 +853,7 @@ function App() {
               </div>
               <div className="rule" />
               <p>Select a piece in the park to edit it, or choose one from the library to place it.</p>
-              <button className="secondary wide" onClick={() => show('project')}>
+              <button className="secondary wide" onClick={() => setup('project')}>
                 <Settings2 /> Park setup
               </button>
               <button className="secondary wide" onClick={help}>
@@ -888,7 +953,10 @@ function App() {
         </div>
       </footer>
       {modal === 'export' && <PrintDialog park={park} piece={picked} close={() => show(null)} />}
-      {modal === 'project' && <ProjectDialog park={park} apply={commit} close={() => show(null)} />}
+      {(modal === 'project' || modal === 'new') && (
+        <ParkDialog fresh={modal === 'new'} park={park} apply={commit} close={() => show(null)} />
+      )}
+      {modal === 'presets' && <PresetsDialog apply={commit} close={() => show(null)} />}
       {modal === 'help' && <HelpDialog close={() => show(null)} />}
     </main>
   )

@@ -7,17 +7,16 @@ import {
   AlertTriangle,
   LoaderCircle,
   Archive,
-  FolderOpen,
-  Save,
   Pointer,
   Move3d,
   Keyboard,
-  Box,
 } from 'lucide-react'
-import { parsePark, presets, names, type Park, type Piece } from './model'
+import { names, type Park, type Piece } from './model'
 import { filename, printPlan, oversize } from './print-plan'
 export function save(name: string, data: BlobPart) {
-  const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }))
+  const url = URL.createObjectURL(
+    new Blob([data], { type: name.endsWith('.json') ? 'application/json' : 'application/octet-stream' }),
+  )
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -30,9 +29,11 @@ export function Dialog({
   title,
   close,
   children,
+  wide = false,
 }: {
   title: string
   close: () => void
+  wide?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -41,6 +42,8 @@ export function Dialog({
   }, [])
   return (
     <dialog
+      className={wide ? 'wide-dialog' : undefined}
+      aria-label={title}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -206,124 +209,6 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
     </Dialog>
   )
 }
-export function ProjectDialog({
-  park,
-  apply,
-  close,
-}: {
-  park: Park
-  apply: (park: Park, fresh: boolean) => void
-  close: () => void
-}) {
-  const [name, setName] = useState(park.name),
-    [cols, setCols] = useState(park.cols),
-    [rows, setRows] = useState(park.rows)
-  const [error, setError] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-  function resize() {
-    try {
-      apply(parsePark({ ...park, name, cols, rows }), false)
-      close()
-    } catch {
-      setError('Use 4–32 cells per side and keep every piece on the board.')
-    }
-  }
-  return (
-    <Dialog title="Park setup" close={close}>
-      <label className="stack">
-        Park name
-        <input type="text" value={name} maxLength={48} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <div className="split">
-        <label className="stack">
-          Columns
-          <input
-            type="number"
-            min="4"
-            max="32"
-            value={cols || ''}
-            onChange={(e) => setCols(+e.target.value)}
-          />
-        </label>
-        <label className="stack">
-          Rows
-          <input
-            type="number"
-            min="4"
-            max="32"
-            value={rows || ''}
-            onChange={(e) => setRows(+e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="formrow">
-        <small>
-          {cols * 42} × {rows * 42} mm
-        </small>
-        <button className="primary" onClick={resize}>
-          Apply changes
-        </button>
-      </div>
-      {error && (
-        <p className="warn" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="list-title">Project files</div>
-      <div className="split">
-        <button
-          className="secondary"
-          onClick={() => save(filename(park.name) + '.sk8.json', JSON.stringify(park, null, 2))}
-        >
-          <Save />
-          Save park
-        </button>
-        <button className="secondary" onClick={() => input.current?.click()}>
-          <FolderOpen />
-          Open park
-        </button>
-        <input
-          type="file"
-          ref={input}
-          hidden
-          accept=".json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (!f) return
-            try {
-              if (f.size > 2e6) throw Error()
-              apply(parsePark(JSON.parse(await f.text())), true)
-              close()
-            } catch {
-              setError('This file is not a valid sk8finity park.')
-              e.target.value = ''
-            }
-          }}
-        />
-      </div>
-      <div className="list-title">Load a layout</div>
-      <div className="presets">
-        {presets.map(([label, make]) => (
-          <button
-            className="secondary"
-            key={label}
-            onClick={() => {
-              apply(make(), true)
-              close()
-            }}
-          >
-            <Box />
-            {label}
-          </button>
-        ))}
-      </div>
-      <p>
-        Layouts replace the current park. Undo restores the previous one. A working copy is saved in this
-        browser.
-      </p>
-    </Dialog>
-  )
-}
 export function HelpDialog({ close }: { close: () => void }) {
   return (
     <Dialog title="Field guide" close={close}>
@@ -335,9 +220,11 @@ export function HelpDialog({ close }: { close: () => void }) {
         collision or an edge. Empty squares become flat tiles at export.
       </p>
       <p>
-        Open the park name to change the grid, load a bowl or save your project. Match the length, rise
-        and coping of adjacent quarter pipes and corners.
+        Choose New to create a park or Presets to load a layout. Click the park name to change its size
+        or environment. Save downloads an editable JSON file. Open restores it on any device. Undo brings
+        back the previous park.
       </p>
+      <p>Match the length, rise and coping of adjacent quarter pipes and corners.</p>
       <h3>
         <Move3d /> Camera
       </h3>
@@ -356,6 +243,8 @@ export function HelpDialog({ close }: { close: () => void }) {
           ['D', 'Duplicate'],
           ['Del', 'Remove piece'],
           ['G', 'Toggle grid'],
+          ['⌘ / Ctrl + S', 'Save park JSON'],
+          ['⌘ / Ctrl + O', 'Open park JSON'],
           ['⌘ / Ctrl + Z', 'Undo · Shift to redo'],
           ['Esc', 'Cancel placement or leave Fly'],
         ].map(([k, v]) => (

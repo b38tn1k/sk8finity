@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pavement, punji, studProfile } from './hazards'
 import { copingSection, railSections } from './sections'
 import { checkers, concrete, decal, texture, canvas, wire } from './art'
 import {
@@ -137,6 +138,66 @@ function sticker(
   q.castShadow = false
   return q
 }
+function roadTexture() {
+  const c = canvas(512, 384)
+  c.drawImage(rock.image, 0, 0, 512, 384)
+  c.fillStyle = '#5d5762aa'
+  c.fillRect(0, 0, 512, 384)
+  c.fillStyle = '#ffd060'
+  for (const y of [21, 354]) c.fillRect(0, y, 512, 7)
+  c.fillStyle = '#fff6d9'
+  for (let i = 0; i < 6; i++) c.fillRect(i * 90, 186, 56, 10)
+  c.fillStyle = '#27273244'
+  for (let i = 1; i < 6000; i++) c.fillRect((i * 437.8) % 512, (i * i * 0.77) % 384, 2, 2)
+  return texture(c, true)
+}
+function hazards(g: Obj, p: Piece, accent: string) {
+  const [l, w] = dims(p)
+  if (p.kind === 'pavement') {
+    const { vertices, triangles } = pavement(p, 5)
+    const panels = { road: new Surface(), tar: new Surface(), edge: new Surface() }
+    for (const {
+      indices: [a, b, c],
+      face,
+    } of triangles)
+      panels[face].tri(vertices[a], vertices[b], vertices[c])
+    const road = panels.road
+    road.uv = []
+    for (let i = 0; i < road.xyz.length; i += 3) road.uv.push(road.xyz[i] / l, road.xyz[i + 1] / w)
+    road.build(g, paint('#ffffff', roadTexture()))
+    panels.tar.build(g, paint('#272434'))
+    panels.edge.build(g, paint(accent))
+  }
+  if (p.kind === 'punji') {
+    const body = new Surface(),
+      rim = new Surface(),
+      ends = new Surface()
+    box(g, 2, 2, 0, l - 4, w - 4, 0.12, ink)
+    for (const y of [5, w - 5]) sticker(g, danger, l / 2, y, 0.22, l - 6, 5, l / 51)
+    for (const { x, y, height } of punji(p)) {
+      const profile = studProfile(height)
+      const pt = (i: number, j: number): V => {
+        const [r, z] = profile[i],
+          t = (j * Math.PI) / 6
+        return [x + r * Math.cos(t), y + r * Math.sin(t), z]
+      }
+      for (let j = 0; j < 12; j++) {
+        for (let i = 0; i < 4; i++)
+          (i === 0 ? rim : i === 1 ? body : ends).quad(
+            pt(i, j),
+            pt(i, j + 1),
+            pt(i + 1, j + 1),
+            pt(i + 1, j),
+          )
+        ends.tri([x, y, height], pt(4, j), pt(4, j + 1))
+      }
+    }
+    rim.build(g, paint('#63576a'))
+    body.build(g, paint(accent))
+    ends.build(g, paint('#ffdb82'))
+  }
+}
+
 function extrusion(section: Point[], depth: number, steps = 1) {
   const shape = new T.Shape(section.map(([x, z]) => new T.Vector2(x, z)))
   return new T.ExtrudeGeometry(shape, { depth, steps, bevelEnabled: false })
@@ -155,7 +216,9 @@ export function pieceMesh(p: Piece) {
     if (a[0] === b[0] && a[1] === b[1]) return
     side.quad([a[0], a[1], -5], [b[0], b[1], -5], b, a)
   }
-  if (p.kind === 'corner') {
+  if (p.kind === 'pavement') {
+    hazards(g, p, accent)
+  } else if (p.kind === 'corner') {
     const polar = (i: number, j: number): V => {
       const [x, z] = points[i],
         a = (j * Math.PI) / 64
@@ -210,8 +273,9 @@ export function pieceMesh(p: Piece) {
       wall([l, a, z], [l, b, v])
     }
   }
-  top.build(g, paint(deck, rock))
-  side.build(g, paint(accent))
+  if (top.xyz.length) top.build(g, paint(deck, rock))
+  if (side.xyz.length) side.build(g, paint(accent))
+  if (p.kind === 'punji') hazards(g, p, accent)
   if (['quarter', 'stairs', 'bank', 'platform'].includes(p.kind)) {
     const d = points[1][0]
     sticker(

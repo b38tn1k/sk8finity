@@ -27,7 +27,10 @@ The production output is a static site in `dist/`. Vercel uses the Vite settings
 
 ## Build a line
 
-- Click the park name for grid dimensions, seven layouts and JSON save/open. A working copy is saved to this browser on this origin. Download a project file to move between localhost, a Vercel domain and your own domain.
+- **New** opens a live grid. Choose Small (19 × 8), Medium (24 × 12), Large (32 × 16), or a custom size from 4 to 32 cells per side. Drag the green corner or use the number fields. Small fits two quarter pipes and a central funbox with three clear cells on each side. Choose Empty grid, Rail run or Funbox run.
+- Click the park name or grid dimensions to resize, rename or change the environment at any time. If a piece would be cut off, the preview marks it red and keeps the current layout intact.
+- **Presets** shows nine layouts. Wrecking Yard includes Punji Sticks and Broken Pavement. Undo restores the previous park after creating, opening or loading a layout.
+- **Save** (Ctrl/Cmd+S) downloads a `.sk8.json` file. **Open** (Ctrl/Cmd+O) restores a project, including the `park.sk8.json` inside a print kit. The editor also saves a working copy in this browser. Files stay on your device.
 - Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use matching length, height and coping to join straight quarter pipes and bowl corners.
 - Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The sky menu opens on Warehouse by default. Try Schoolyard, Boardwalk, Red Rock or the Sunset, Midnight and Daybreak rooftops. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
 - Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Flight is a free camera with no collision physics.
@@ -41,6 +44,8 @@ Flat fill and open Gridfinity baseplate panels are optional. They are divided in
 
 The grind rail prints in one piece. A continuous fin flares into the deck along its entire length and narrows below the rounded 8 mm crown for truck clearance. At the default 35 mm height the fin is 18 mm wide at the base and 5 mm at the neck. Quarter pipes and bowl corners share a 6 mm coping profile that slopes back into the transition. The feet flare into the deck above the socket. All these features are designed for support-free FDM printing.
 
+Punji Sticks uses staggered, flat-ended studs. Broken Pavement has a jagged gap between two raised slabs. Both print as single tiles, with adjustable height from 7 to 28 mm. The warning stripes and road markings are preview graphics.
+
 All dimensions are millimetres. The target interface follows the [Gridfinity community reference](https://gridfinity.xyz/specification/), using 42 mm pitch and 0.5 mm total clearance on each piece. Each cell has a 4.75 mm foot with bevels and rounded corners. The common riding surface is 9 mm above the foot bottom. The included baseplate uses a skeleton socket without magnets or clips. Individual plates can be fixed to a flat backing to prevent drift.
 
 **Print a small test first.** Try two 1×1 flat tiles on the intended plate, then a transition next to a flat. Check the seam with real wheels. The geometry has been mesh-tested, but printer tolerances, ride quality, stiffness and fit require physical trials. Keep model scale at 100% in your slicer.
@@ -48,6 +53,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 ## Source map
 
 - `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` supplies the rail and coping profiles to both the preview and the STL generator.
+- `src/park-dialog.tsx` and `src/park-setup.ts` provide the interactive board preview, sizing and starter layouts. `src/hazards.ts` shares the new obstacle geometry between Three.js and the print worker.
 - `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `spots.ts` and `warehouse.ts` build the environments.
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `print.worker.ts` runs generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.

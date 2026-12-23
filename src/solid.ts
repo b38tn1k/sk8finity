@@ -1,4 +1,5 @@
 import type { ManifoldToplevel, Manifold, Vec2, Vec3 } from 'manifold-3d'
+import { pavement, punji, studProfile } from './hazards'
 import { copingSection, railSections } from './sections'
 import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, type Piece, type Point } from './model'
 
@@ -83,6 +84,18 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
       const revolved = keep(M.revolve([cut], 256, 90))
       const cutter = move(keep(revolved.rotate(0, 0, 180)), l, w, 0)
       parts.push(keep(box(0, 0, base, l, w, FLOOR - base + p.height).subtract(cutter)))
+    } else if (p.kind === 'pavement') {
+      const { vertices, triangles } = pavement(p, FLOOR - base)
+      const deck = keep(
+        new M(
+          new kernel.Mesh({
+            numProp: 3,
+            vertProperties: new Float32Array(vertices.flat()),
+            triVerts: new Uint32Array(triangles.flatMap((t) => t.indices)),
+          }),
+        ),
+      )
+      parts.push(move(deck, 0, 0, FLOOR))
     } else {
       const contour: Vec2[] = [
         [0, base],
@@ -93,6 +106,16 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false) {
           .map(([x, z]): Point => [x, z + FLOOR]),
       ]
       parts.push(move(across(contour, w), 0, w, 0))
+    }
+    if (p.kind === 'punji') {
+      const shapes = new Map<number, Manifold>()
+      for (const { x, y, height } of punji(p)) {
+        if (!shapes.has(height)) {
+          const ring: Point[] = [[0, 0], ...studProfile(height), [0, height]]
+          shapes.set(height, keep(M.revolve([ring], 12)))
+        }
+        parts.push(move(shapes.get(height)!, x, y, FLOOR))
+      }
     }
     if (p.coping) {
       const deck = pts[1][0],
