@@ -12,8 +12,8 @@ export type PrintJob = { park: Park; options: PlanOptions; previous?: Previous; 
 
 const handrailNotes = [
   'Print the stairs feet down and the handrail flat on its side as supplied. Use 100% scale and no supports.',
-  'Remove any brim from the tabs. Line up the high and low posts with the two sockets, then press them down together until the shoulders seat.',
-  'The sockets include 0.2 mm clearance per side for the 4 × 6 mm tabs. If tight, lightly file the tabs before trying again.',
+  'Remove any brim. Align one tab on the landing and one on each tread. Press evenly along the rail until the shoulders seat.',
+  'Tabs seat up to 10 mm deep. Allowance is 0.2 mm per side with extra lengthwise room on inner posts. If tight, lightly file the tabs.',
 ].join('\n')
 
 function fitKit(api: ManifoldToplevel, clearance: number) {

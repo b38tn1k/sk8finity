@@ -74,7 +74,7 @@ function validate(input: Manifest): Manifest {
   for (const item of input.parts) {
     if (
       typeof item.name !== 'string' ||
-      !/^(?:[a-z]+-\d{1,2}x\d{1,2}[-a-z0-9.]{0,64}|handrail-\d{1,2}u-\d{1,3}mm-[2-8]steps)$/.test(item.name) ||
+      !/^(?:[a-z]+-\d{1,2}x\d{1,2}[-a-z0-9.]{0,64}|handrail-\d{1,2}u-\d{1,3}mm-[2-8]steps(?:-[3-9]posts)?)$/.test(item.name) ||
       !Number.isInteger(item.count) ||
       item.count <= 0 ||
       seen.has(item.name)

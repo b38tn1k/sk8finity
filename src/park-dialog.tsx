@@ -31,6 +31,7 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
     l = p.length,
     w = p.width
   const color = invalid ? '#ff6252' : palette[p.color]
+  const rail = p.handrail && stairRail(p)
   return (
     <g
       transform={`translate(${p.x + a / 2} ${p.y + b / 2}) rotate(${p.turn * 90}) translate(${-l / 2} ${-w / 2})`}
@@ -82,8 +83,12 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
               opacity=".75"
             />
           ))}
-          {p.handrail && (
-            <path strokeWidth=".19" d={`M.31 ${stairRail(p).center / PITCH} H${l - 0.12}`} />
+          {rail && (
+            <path
+              stroke={invalid ? color : '#ffac22'}
+              strokeWidth=".19"
+              d={`M${rail.outline[0][0] / PITCH} ${rail.center / PITCH} h${rail.size[0] / PITCH}`}
+            />
           )}
         </>
       )}

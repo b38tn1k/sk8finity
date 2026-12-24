@@ -34,7 +34,7 @@ export const partName = (p: Piece, plate: boolean, clearance = fits.Standard) =>
     p.length + 'x' + p.width,
     p.height ? p.height + 'mm' : '',
     p.kind === 'stairs' ? p.steps + 'steps' : '',
-    p.handrail ? 'sockets' : '',
+    p.handrail ? `${p.steps + 1}sockets` : '',
     p.coping ? 'coping' : '',
     !plate && clearance !== fits.Standard ? 'fit' + clearance.toFixed(2) : '',
   ]
@@ -85,7 +85,7 @@ export function printPlan(park: Park, opts: PlanOptions) {
   const add = (p: Piece, plate = false, accessory?: 'handrail') => {
     // A rail can be shared between stairs of different widths and foot fits.
     const name = accessory
-      ? `handrail-${p.length}u-${p.height}mm-${p.steps}steps`
+      ? `handrail-${p.length}u-${p.height}mm-${p.steps}steps-${p.steps + 1}posts`
       : partName(p, plate, opts.clearance)
     const part = parts.find((t) => t.name === name) ?? {
       piece: p,

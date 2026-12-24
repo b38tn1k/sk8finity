@@ -810,7 +810,7 @@ function App() {
                       onChange={() => edit({ handrail: !p.handrail })}
                     />
                   </label>
-                  {p.handrail && <div className="subline">2 STLs · Print the rail flat</div>}
+                  {p.handrail && <div className="subline">{p.steps + 1} posts · 2 STLs · Print rail flat</div>}
                 </>
               )}
               {hasCoping(p.kind) && (

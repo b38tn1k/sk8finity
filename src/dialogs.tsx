@@ -489,7 +489,7 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
                 : 'Binary STL in millimetres. '
               : 'One STL per shape with quantities in the filenames. '}
             {rails
-              ? 'Print the handrail flat and the stairs feet down, with supports off. Press both tabs into the stair sockets.'
+              ? 'Print the handrail flat and the stairs feet down, with supports off. Align every tab and press evenly into the stair sockets.'
               : 'Print feet down with supports off. Check layers in your slicer.'}
           </p>
         ) : (

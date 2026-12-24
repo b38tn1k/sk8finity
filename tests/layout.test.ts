@@ -14,6 +14,8 @@ import {
   area51,
 } from '../src/model'
 import { printPlan, oversize } from '../src/print-plan'
+import { stairRail } from '../src/handrail'
+import { buildPlan, quantity } from '../src/build-plan'
 test('all preset files round-trip and fit', () => {
   for (const [, preset] of presets) {
     const park = preset()
@@ -50,6 +52,19 @@ test('full kits tile every cell exactly once per layer, including rotated pieces
       for (const part of plan) {
         if (part.plate || part.piece.kind === 'flat') assert.ok(!oversize(part, bed))
         assert.equal(part.count, part.locations.length)
+        if (part.accessory) {
+          assert.ok(
+            part.locations.every((loc) =>
+              plan.some(
+                (p) =>
+                  !p.accessory &&
+                  p.piece.handrail &&
+                  p.locations.some((other) => other.join() === loc.join()),
+              ),
+            ),
+          )
+          continue // A handrail shares the staircase tile.
+        }
         for (const [x, y, angle] of part.locations) {
           const [a, b] = span({ ...part.piece, turn: angle / 90 })
           for (let i = x; i < x + a; i++)
@@ -128,4 +143,34 @@ test('One with everything places every model and fits a 220 mm printer', () => {
       ['outer-3x3-63mm-coping', 2],
     ],
   )
+})
+
+test('stairs in the three street presets get a deep post on the landing and every tread', () => {
+  for (const title of ['Warehouse 08', 'Pier Pressure', 'One with everything']) {
+    const park = presets.find(([name]) => name === title)![1]()
+    const stairs = park.pieces.find((p) => p.kind === 'stairs')!
+    assert.equal(stairs.handrail, true)
+    const { sockets } = stairRail(stairs)
+    assert.deepEqual(
+      sockets.map((s) => s.depth),
+      [10.4, 10.4, 10.4, 10.4, 7],
+    )
+    assert.deepEqual(
+      sockets.map((s) => s.insertion),
+      [10, 10, 10, 10, 6.6],
+    )
+    const old = structuredClone(park)
+    delete old.pieces.find((p) => p.kind === 'stairs')!.handrail
+    assert.deepEqual(parsePark(old), old)
+    const options = { bed: 326, depth: 316, floor: true, plates: true }
+    const { needed, reused, spare } = buildPlan(park, options, old)
+    assert.equal(quantity(needed), 2)
+    assert.deepEqual(
+      needed.map((p) => p.accessory),
+      [undefined, 'handrail'],
+    )
+    assert.equal(quantity(spare), 1)
+    assert.equal(quantity(reused), quantity(printPlan(old, options)) - 1)
+  }
+  assert.equal(create('stairs').handrail, undefined)
 })

@@ -92,7 +92,7 @@ test('3MF contains one mesh and transformed instances with edge margins', async 
   assert.equal(xml.match(/<triangle /g)?.length, new DataView(model.buffer).getUint32(80, true))
 })
 
-test('a loose handrail packs on its side with clearance for both posts', () => {
+test('a loose handrail packs on its side with clearance for all five posts', () => {
   const stairs = create('stairs', 0, 0, 0, { width: 1, handrail: true })
   const parts = printPlan({ ...blank(), pieces: [stairs] }, { ...options, plates: false, floor: false })
   assert.ok(!oversize(parts[0], 180, 90))
@@ -100,6 +100,6 @@ test('a loose handrail packs on its side with clearance for both posts', () => {
   const [bed] = pack(parts, 175, 145)
   assert.equal(bed.length, 2)
   const rail = bed.find((p) => p.index === 1)!
-  assert.ok(rail.w > 140 && rail.w < 141 && rail.h > 96 && rail.h < 97)
+  assert.ok(rail.w > 137 && rail.w < 138 && rail.h > 99 && rail.h < 100)
   assert.equal(rail.y, 41.5 + 3)
 })

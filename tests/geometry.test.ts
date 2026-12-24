@@ -80,6 +80,8 @@ function inspect(piece: Piece, plate = false, clearance?: number, accessory?: 'h
 test('stair sockets are blind and both parts are watertight in their print orientations', () => {
   for (const [length, width, steps, height] of [
     [4, 4, 4, 56],
+    [2, 1, 2, 28],
+    [4, 2, 8, 7],
     [2, 1, 8, 7],
     [2, 2, 8, 56],
     [5, 2, 3, 140],
@@ -91,15 +93,28 @@ test('stair sockets are blind and both parts are watertight in their print orien
     const rail = inspect(p, false, undefined, 'handrail')
     const { sockets, outline } = stairRail(p)
     // Volume loss detects a pocket breaking into the underside or a riser.
-    assert.ok(Math.abs(plain.volume - body.volume - 2 * 4.4 * 6.4 * 4.9) < 0.05)
-    for (const { x, y, z } of sockets) {
-      for (const dx of [-2.2, 2.2])
+    const removed = sockets.reduce((sum, s) => sum + s.length * s.width * s.depth, 0)
+    assert.ok(Math.abs(plain.volume - body.volume - removed) < 0.05)
+    const bottom = Math.min(...outline.map(([, z]) => z))
+    for (const { x, y, z, depth, insertion, length: slot } of sockets) {
+      for (const dx of [-slot / 2, slot / 2])
         for (const dy of [-3.2, 3.2])
           assert.ok(
-            body.vertices.some(([a, b, c]) => Math.hypot(a - x - dx, b - y - dy, c - (9 + z - 4.9)) < 0.001),
+            body.vertices.some(
+              ([a, b, c]) => Math.hypot(a - x - dx, b - y - dy, c - (9 + z - depth)) < 0.001,
+            ),
           )
-      for (const dx of [-2, 2])
-        assert.ok(rail.vertices.some(([a, b]) => Math.hypot(a + outline[0][0] - x - dx, b - 4.5 - z) < 0.001))
+      for (const [dx, drop] of [
+        [-2, 0],
+        [2, 0],
+        [-1.2, insertion],
+        [1.2, insertion],
+      ])
+        assert.ok(
+          rail.vertices.some(
+            ([a, b]) => Math.hypot(a + outline[0][0] - x - dx, b + bottom - z + drop) < 0.001,
+          ),
+        )
     }
     assert.ok(rail.vertices.every(([, , z]) => z === 0 || z === 6))
   }
@@ -113,14 +128,24 @@ test('handrails clear every stair profile, including short runs with eight steps
         const { outline, sockets } = stairRail(p)
         const section = profile(p)
         const [l] = dims(p)
-        assert.ok(sockets[0].x + 3.2 < section[1][0])
-        assert.ok(sockets[1].x - 3.2 > section.at(-2)![0])
-        assert.ok(sockets[1].x + 3.2 < l)
+        assert.equal(sockets.length, steps + 1)
+        sockets.forEach((socket, i) => {
+          const [left, z] = section[2 * i]
+          const right = section[2 * i + 1][0]
+          assert.equal(socket.z, z)
+          assert.ok(socket.x - 3.2 > left && socket.x + 3.2 < right)
+          assert.ok(9 + z - socket.depth >= 2 - 1e-6)
+          assert.ok(socket.depth <= 10.4 && socket.insertion > 2)
+          assert.ok(Math.abs(socket.depth - socket.insertion - 0.4) < 1e-6)
+          assert.equal(socket.width, 6.4)
+          assert.equal(socket.length, i === 0 || i === steps ? 4.4 : 4.7)
+        })
+        assert.ok(sockets.at(-1)!.depth >= 4.9)
         for (const [x, z] of outline) {
           assert.ok(x >= 0 && x <= l)
           const surface = section.find(([end]) => end >= x)![1]
           if (z < surface - 1e-6)
-            assert.ok(sockets.some((s) => Math.abs(x - s.x) <= 2.001 && z >= s.z - 4.501))
+            assert.ok(sockets.some((s) => Math.abs(x - s.x) <= 2.001 && z >= s.z - s.insertion - 0.001))
         }
       }
     }

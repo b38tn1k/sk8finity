@@ -172,9 +172,9 @@ test('selected stairs export a flat push-in handrail and socketed stairs togethe
   assert.ok(!('manifest' in pair))
   const files = unzipSync(pair.data)
   assert.equal(Object.keys(files).filter((n) => n.endsWith('.stl')).length, 2)
-  assert.deepEqual(files['stairs-4x4-56mm-4steps-sockets-qty1.stl'], generate(api, stairs))
+  assert.deepEqual(files['stairs-4x4-56mm-4steps-5sockets-qty1.stl'], generate(api, stairs))
   assert.deepEqual(
-    files['handrail-4u-56mm-4steps-qty1.stl'],
+    files['handrail-4u-56mm-4steps-5posts-qty1.stl'],
     generate(api, stairs, false, undefined, 'handrail'),
   )
   assert.match(strFromU8(files['README.txt']), /handrail flat/)
@@ -197,9 +197,9 @@ test('rail quantities, bed placement and paired map IDs survive incremental expo
   const kit = makeKit(api, { park: full, options: { ...options, threeMF: true } })
   const files = unzipSync(kit.data)
   assert.ok(files['stairs-4x4-56mm-4steps-qty1.stl'])
-  assert.ok(files['stairs-4x4-56mm-4steps-sockets-qty1.stl'])
-  assert.ok(files['stairs-4x2-56mm-4steps-sockets-qty1.stl'])
-  assert.ok(files['handrail-4u-56mm-4steps-qty2.stl'])
+  assert.ok(files['stairs-4x4-56mm-4steps-5sockets-qty1.stl'])
+  assert.ok(files['stairs-4x2-56mm-4steps-5sockets-qty1.stl'])
+  assert.ok(files['handrail-4u-56mm-4steps-5posts-qty2.stl'])
   assert.match(strFromU8(files['print-list.csv']), /handrail-.*?,2,0 0 0 \| 4 0 90/)
   const map = strFromU8(files['assembly.svg'])
   assert.match(map, />1\+2</)
@@ -224,4 +224,19 @@ test('rail quantities, bed placement and paired map IDs survive incremental expo
   assert.equal(upgrade.reused.length, 0)
   const extra = buildPlan(park(a, b), options, park(a))
   assert.equal(extra.needed.find((p) => p.accessory)?.count, 1)
+})
+
+test('original two-post kits cannot supply the new stair sockets or rail', async () => {
+  const stairs = create('stairs', 0, 0, 0, { handrail: true })
+  const manifest = {
+    format: 'sk8finity-kit',
+    version: 1,
+    name: 'Two posts',
+    parts: ['stairs-4x4-56mm-4steps-sockets', 'handrail-4u-56mm-4steps'].map((name) => ({ name, count: 1 })),
+  }
+  const previous = await readPrevious(new File([JSON.stringify(manifest)], 'manifest.json'))
+  const update = buildPlan(park(stairs), options, previous)
+  assert.equal(quantity(update.reused), 0)
+  assert.equal(quantity(update.needed), 2)
+  assert.equal(quantity(update.spare), 2)
 })

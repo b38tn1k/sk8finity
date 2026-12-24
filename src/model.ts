@@ -144,7 +144,7 @@ export function starter(): Park {
       create('quarter', 0, 0, 0, { width: 5 }),
       create('bank', 0, 6, 0, { width: 4, height: 63, color: 3 }),
       create('quarter', 12, 5, 2, { width: 5, height: 84, color: 0 }),
-      create('stairs', 12, 0, 2, { width: 4, height: 49, color: 2 }),
+      create('stairs', 12, 0, 2, { width: 4, height: 49, color: 2, handrail: true }),
       create('rail', 6, 2, 0, { length: 5, height: 35 }),
       create('funbox', 5, 6, 0, { length: 5, width: 3, height: 35, color: 1 }),
     ],
@@ -203,7 +203,9 @@ export function restorePark(value: unknown): Park {
   const saved = value as { editorRevision?: number; sky: string }
   if (saved.editorRevision || saved.sky !== 'Sunset' || park.name !== 'Rooftop Run') return park
   const demo = starter()
-  return matchesLayout(park, { ...demo, name: 'Rooftop Run' }) ? demo : park
+  return matchesLayout(park, { ...demo, name: 'Rooftop Run' })
+    ? { ...park, name: demo.name, sky: demo.sky }
+    : park
 }
 export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
 export function wreckingYard(): Park {
@@ -234,7 +236,7 @@ function pierPressure(): Park {
       create('quarter', 0, 1, 0, { color: 4 }),
       create('quarter', 16, 5, 2, { color: 4 }),
       create('ledge', 5, 6, 0, { length: 6, color: 2 }),
-      create('stairs', 16, 0, 2, { height: 42 }),
+      create('stairs', 16, 0, 2, { height: 42, handrail: true }),
       create('rail', 9, 2, 0, { length: 5 }),
       create('bank', 0, 6, 0, { height: 42 }),
       create('pad', 12, 6, 0, { color: 3 }),
@@ -261,7 +263,7 @@ export function everything(): Park {
       create('bank', 0, 0, 0, { width: 5 }),
       create('kicker', 19, 1, 2),
       create('quarter', 18, 5, 2, { width: 5, color: 4 }),
-      create('stairs', 18, 11, 2),
+      create('stairs', 18, 11, 2, { handrail: true }),
       create('pad', 11, 11),
       create('rail', 12, 7, 0, { length: 5 }),
       create('funbox', 5, 4),
