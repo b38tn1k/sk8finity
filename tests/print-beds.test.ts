@@ -4,12 +4,29 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { blank, create, starter, span } from '../src/model'
 import { capacity, printPlan, oversize, assembly, stlName } from '../src/print-plan'
 import { pack } from '../src/print-beds'
-import { valid, defaults } from '../src/printers'
+import { valid, defaults, preferences, printers, storageKey } from '../src/printers'
 import { threeMF } from '../src/three-mf'
 import { generate } from '../src/solid'
 import Module from 'manifold-3d'
 
 const options = { bed: 246, depth: 206, plates: true, floor: true }
+test('Bambu H series keeps saved H2C print settings', () => {
+  const saved = { ...defaults, printer: 'Bambu H2C (single nozzle)', width: 330, height: 320, margin: 5, threeMF: true }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: (key: string) => key === storageKey ? JSON.stringify(saved) : null },
+    })
+    assert.deepEqual(preferences(), { ...saved, printer: 'Bambu H series' })
+    assert.deepEqual(printers['Bambu H series'], [330, 320])
+    assert.ok(!Object.hasOwn(printers, saved.printer))
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
 test('margins and rectangular capacities preserve pitch', () => {
   assert.deepEqual(capacity(options), [5, 4])
   assert.deepEqual(capacity({ bed: 252 }), [6, 6])
