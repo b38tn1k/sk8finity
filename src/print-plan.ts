@@ -1,4 +1,4 @@
-import { create, span, PITCH, GAP, type Park, type Piece } from './model'
+import { create, span, isCorner, PITCH, GAP, type Park, type Piece } from './model'
 import { fits } from './printers'
 export type Part = { name: string; piece: Piece; plate: boolean; count: number; locations: number[][] }
 export type PlanOptions = {
@@ -42,11 +42,11 @@ function crossingCost({ pieces, cols, rows }: Park, panels: Piece[]) {
   })
   let cost = 0
   for (const p of pieces) {
-    if (!['quarter', 'corner', 'bank', 'kicker', 'stairs', 'funbox'].includes(p.kind)) continue
+    if (!isCorner(p.kind) && !['quarter', 'bank', 'kicker', 'stairs', 'funbox'].includes(p.kind)) continue
     const [w, h] = span(p)
     const exits = [p.turn]
     if (p.kind === 'funbox') exits.push((p.turn + 2) % 4)
-    if (p.kind === 'corner') exits.push((p.turn + 1) % 4)
+    if (isCorner(p.kind)) exits.push((p.turn + 1) % 4)
     for (const exit of exits) {
       const [dx, dy] = [
         [1, 0],

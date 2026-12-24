@@ -3,10 +3,12 @@ import { canvas, random, texture, wrapPanorama, panorama } from './art'
 import { roof } from './meshes'
 import { surround } from './surround'
 import { warehouse } from './warehouse'
+import { specialSky } from './skylines'
 import type { Park, Sky } from './model'
-type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard'
+type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard' | 'Roswell' | 'Air Temple'
 type Pixel = [number, number]
 function outdoors(sky: Outdoor) {
+  if (sky === 'Roswell' || sky === 'Air Temple') return specialSky(sky)
   const w = 4096,
     c = canvas(w, 1024),
     r = random(824)
@@ -329,9 +331,53 @@ function court(park: Park, sky: Outdoor) {
   const c = canvas(1024, 768),
     r = random(17)
   const beach = sky === 'Boardwalk',
-    school = sky === 'Schoolyard'
-  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : '#65505a'
+    school = sky === 'Schoolyard',
+    alien = sky === 'Roswell',
+    temple = sky === 'Air Temple'
+  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : alien ? '#37354f' : temple ? '#dfad74' : '#65505a'
   c.fillRect(0, 0, 1024, 768)
+  if (temple) {
+    for (let x = 0; x < 1024; x += 64)
+      for (let y = 0; y < 768; y += 64) {
+        c.fillStyle = r() < 0.55 ? '#f4cf97' : '#efd0a2'
+        c.fillRect(x + 1, y + 1, 62, 62)
+      }
+    c.strokeStyle = '#a44635'
+    c.lineWidth = 7
+    for (const d of [15, 36]) c.strokeRect(d, d, 1024 - 2 * d, 768 - 2 * d)
+    c.strokeStyle = '#cf7132'
+    c.lineWidth = 3
+    for (const x of [62, 962])
+      for (const y of [62, 706]) {
+        for (const radius of [16, 21]) {
+          c.beginPath()
+          c.arc(x, y, radius, 0, Math.PI * 2)
+          c.stroke()
+        }
+      }
+  }
+  if (alien) {
+    c.strokeStyle = '#67eece'
+    c.lineWidth = 3
+    c.strokeRect(17, 17, 990, 734)
+    c.fillStyle = '#cfcde2'
+    for (const x of [36, 930]) for (let y = 105; y < 685; y += 80) c.fillRect(x, y, 58, 8)
+    c.font = 'bold 42px monospace'
+    c.textAlign = 'center'
+    for (let side = 0; side < 2; side++) {
+      c.save()
+      c.translate(512, 54)
+      c.rotate(Math.PI)
+      c.fillText('SECTOR  42', 0, 15)
+      c.restore()
+      for (let x = 65; x < 344; x += 32) {
+        c.fillRect(x, 40, 16, 29)
+        c.fillRect(1008 - x, 40, 16, 29)
+      }
+      c.translate(1024, 768)
+      c.rotate(Math.PI)
+    }
+  }
   if (beach)
     for (let i = 0; i < 64; i++) {
       c.fillStyle = i % 2 ? '#bd8b66' : '#c89576'
@@ -353,7 +399,7 @@ function court(park: Park, sky: Outdoor) {
     c.fillStyle = '#fff0c0'
     c.fillRect(510, 27, 4, 714)
   }
-  if (!school && !beach) {
+  if (sky === 'Red Rock') {
     c.fillStyle = '#e5a648'
     for (const y of [41, 719]) {
       c.fillRect(0, y, 1024, 4)
@@ -370,7 +416,9 @@ function court(park: Park, sky: Outdoor) {
     c.fillRect(r() * 1024, r() * 768, r() * 6, 2)
   }
   const top = new T.MeshStandardMaterial({ map: texture(c, true) })
-  const edge = new T.MeshStandardMaterial({ color: beach ? '#855443' : school ? '#39414e' : '#964e3d' })
+  const edge = new T.MeshStandardMaterial({
+    color: beach ? '#855443' : school || alien ? '#39414e' : '#964e3d',
+  })
   const slab = new T.Mesh(new T.BoxGeometry(w * 2, d * 2, 54), [edge, edge, edge, edge, top, edge])
   slab.position.z = -43
   slab.receiveShadow = true
@@ -417,6 +465,30 @@ function court(park: Park, sky: Outdoor) {
     } else if (school) {
       for (let j = 0; j < 4; j++)
         box(group, 0, -18 - j * 14, 39 - j * 15, ext * 1.48, 14, 14, j % 2 ? '#ffae39' : '#254975')
+    } else if (temple) {
+      const count = Math.ceil(ext / 67)
+      for (let j = 0; j <= count; j++) {
+        const x = -ext + (2 * ext * j) / count
+        box(group, x, 0, 8, 10, 10, 48, '#bd4024')
+        box(group, x, 0, 32, 13, 13, 5, '#6c332b')
+        box(group, x, 0, 36, 9, 9, 5, '#ffbf31')
+      }
+      box(group, 0, 0, 19, ext * 2, 8, 7, '#a43827')
+      box(group, 0, 0, 23, ext * 2, 8, 2, '#ffbd57')
+      box(group, 0, 0, 0, ext * 2, 6, 4, '#a43827')
+    } else if (alien) {
+      const count = Math.ceil(ext / 60)
+      for (let j = 0; j <= count; j++) {
+        const x = -ext + (2 * ext * j) / count
+        box(group, x, 0, -8, 15, 15, 16, '#1e2034')
+        const light = new T.Mesh(
+          new T.CylinderGeometry(4, 5, 9, 8),
+          new T.MeshBasicMaterial({ color: j === 0 || j === count ? '#ff5973' : '#68ffe4' }),
+        )
+        light.rotation.x = Math.PI / 2
+        light.position.set(x, 0, 4)
+        group.add(light)
+      }
     } else if (beach) {
       const count = Math.ceil(ext / 43)
       for (let j = 0; j <= count; j++)
@@ -447,6 +519,8 @@ const lighting: Record<Sky, [string, string, number, string]> = {
   Boardwalk: ['#dfffff', '#fff3d7', 2.3, '#ffe6d0'],
   Schoolyard: ['#f0f4ff', '#ffe1ac', 2.14, '#ffe8d9'],
   'Red Rock': ['#ffded5', '#ffb265', 2.25, '#ffa7a0'],
+  Roswell: ['#b4eeff', '#ffb198', 1.65, '#ae8cff'],
+  'Air Temple': ['#edfbff', '#ffebba', 2.22, '#ffd2c1'],
   Sunset: ['#fff5f9', '#ffe0bb', 2.12, '#ffe9ef'],
   Daybreak: ['#fff5f9', '#fffdf5', 2.12, '#ffe9ef'],
   Midnight: ['#c4c6ff', '#c9b6ff', 1.05, '#fa96ff'],
@@ -457,10 +531,20 @@ export function spot(park: Park) {
   const [fill, key, intensity, front] = lighting[sky]
   const lights = { fill, key, intensity, front }
   if (sky === 'Warehouse') return { ...warehouse(park), lights }
-  const outdoor = sky === 'Boardwalk' || sky === 'Schoolyard' || sky === 'Red Rock'
+  const outdoor =
+    sky === 'Boardwalk' ||
+    sky === 'Schoolyard' ||
+    sky === 'Red Rock' ||
+    sky === 'Roswell' ||
+    sky === 'Air Temple'
   const bg = outdoor ? outdoors(sky) : panorama(sky)
   const set = outdoor ? court(park, sky) : { root: roof(park), update: () => {} }
-  const floor = surround(sky, park.cols * 21 + (outdoor ? 96 : 80), park.rows * 21 + (outdoor ? 90 : 77))
+  const floor = surround(
+    sky,
+    park.cols * 21 + (outdoor ? 96 : 80),
+    park.rows * 21 + (outdoor ? 90 : 77),
+    bg.sky,
+  )
   root.add(bg.scene, floor, set.root)
   root.addEventListener('removed', () => bg.map.dispose())
   return {
@@ -469,10 +553,7 @@ export function spot(park: Park) {
     update(camera: T.PerspectiveCamera, fly: boolean) {
       set.update(camera, fly)
       bg.scene.position.copy(camera.position)
-      const tilt = Math.asin(-camera.getWorldDirection(new T.Vector3()).z)
-      bg.mat.uniforms.shift.value = fly
-        ? 0
-        : T.MathUtils.clamp(tilt - 0.22, 0, 0.39) * 0.64 + (outdoor ? 0.035 : 0)
+      bg.update(camera, fly, outdoor)
     },
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { horizon, panoramaProjection } from './horizon'
 
 export function random(seed = 3) {
   return () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296
@@ -228,20 +229,23 @@ export function panorama(sky: keyof typeof moods) {
 export function wrapPanorama(c: CanvasRenderingContext2D) {
   const map = texture(c, true)
   map.wrapT = T.ClampToEdgeWrapping
+  const { value, update } = horizon()
+  const sky = { pano: { value: map }, skyRotation: { value } }
   const mat = new T.ShaderMaterial({
-    uniforms: { pano: { value: map }, shift: { value: 0 } },
+    uniforms: sky,
     side: T.BackSide,
     depthWrite: false,
     vertexShader:
       'varying vec3 dir;void main(){dir=position;vec4 pos=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=pos.xyww;}',
-    fragmentShader: `varying vec3 dir;uniform sampler2D pano;uniform float shift;
-    void main(){vec3 d=normalize(dir);float u=0.5+atan(d.x,d.y)/6.2831853;
-      float v=.46+asin(d.z)*.64+shift;gl_FragColor=texture2D(pano,vec2(u,clamp(v,.001,.999)));
+    fragmentShader: `varying vec3 dir;
+    ${panoramaProjection}
+    void main() {
+      gl_FragColor = vec4(scenery(panoramaUV(dir)), 1.);
       #include <colorspace_fragment>
     }`,
   })
   const scene = new T.Mesh(new T.SphereGeometry(3500, 48, 24), mat)
   scene.frustumCulled = false
   scene.renderOrder = -100
-  return { scene, mat, map }
+  return { scene, sky, map, update }
 }

@@ -6,6 +6,7 @@ export const palette = ['#ff5928', '#b8f343', '#3dd8d1', '#a692ff', '#fb6cac', '
 export const names = {
   quarter: 'Quarter pipe',
   corner: 'Bowl corner',
+  outer: 'Outer corner',
   bank: 'Bank',
   kicker: 'Kicker',
   stairs: 'Stairs',
@@ -21,7 +22,15 @@ export const names = {
 export type Kind = keyof typeof names
 export const kinds = Object.keys(names) as Kind[]
 export const rooftops = ['Sunset', 'Midnight', 'Daybreak'] as const
-export const skies = ['Warehouse', 'Schoolyard', 'Boardwalk', 'Red Rock', ...rooftops] as const
+export const skies = [
+  'Warehouse',
+  'Schoolyard',
+  'Boardwalk',
+  'Red Rock',
+  'Roswell',
+  'Air Temple',
+  ...rooftops,
+] as const
 export type Sky = (typeof skies)[number]
 export type Piece = {
   id: string
@@ -41,6 +50,7 @@ export type Mode = 'orbit' | 'fly' | 'top'
 const defaults: Record<Kind, number[]> = {
   quarter: [4, 4, 84, 0],
   corner: [4, 4, 84, 3],
+  outer: [4, 4, 84, 2],
   bank: [4, 4, 63, 2],
   kicker: [3, 3, 42, 1],
   stairs: [4, 4, 56, 3],
@@ -72,7 +82,8 @@ export function create(kind: Kind, x = 0, y = 0, turn = 0, changes: Partial<Piec
     ...changes,
   }
 }
-export const hasCoping = (k: Kind) => k === 'quarter' || k === 'corner'
+export const isCorner = (k: Kind) => k === 'corner' || k === 'outer'
+export const hasCoping = (k: Kind) => k === 'quarter' || isCorner(k)
 export const obstacle = (k: Kind) => ['ledge', 'rail', 'pad'].includes(k)
 export const span = (p: Piece) => (p.turn % 2 ? [p.width, p.length] : [p.length, p.width])
 export const dims = (p: Piece) => [p.length * PITCH - GAP, p.width * PITCH - GAP]
@@ -209,8 +220,40 @@ function pierPressure(): Park {
     ],
   }
 }
+export function everything(): Park {
+  // The deck wraps around the top-left platform. Both corners connect
+  // to straight sections with the same 3-cell transition and 63 mm rise.
+  const bend = { length: 3, width: 3, height: 63 }
+  return {
+    version: 1,
+    name: 'One with everything',
+    cols: 22,
+    rows: 15,
+    sky: 'Roswell',
+    pieces: [
+      create('outer', 5, 9, 3, bend),
+      create('quarter', 5, 12, 0, bend),
+      create('quarter', 3, 9, 3, { ...bend, width: 2 }),
+      create('corner', 0, 9, 3, bend),
+      create('quarter', 0, 5, 0, { ...bend, width: 4 }),
+      create('platform', 0, 12, 0, { length: 5, width: 3, height: 63 }),
+      create('bank', 0, 0, 0, { width: 5 }),
+      create('kicker', 19, 1, 2),
+      create('quarter', 18, 5, 2, { width: 5, color: 4 }),
+      create('stairs', 18, 11, 2),
+      create('pad', 11, 11),
+      create('rail', 12, 7, 0, { length: 5 }),
+      create('funbox', 5, 4),
+      create('ledge', 12, 3),
+      create('pavement', 5, 0),
+      create('punji', 12, 0),
+      create('flat', 8, 12),
+    ],
+  }
+}
 export const presets = [
   ['Warehouse 08', starter],
+  ['One with everything', everything],
   ['Wrecking Yard', wreckingYard],
   ['Rooftop Run', rooftop],
   ['Mini Ramp', mini],
@@ -319,7 +362,7 @@ export function parsePark(raw: unknown): Park {
       !int(q.steps, 2, 8) ||
       !int(q.height, q.kind === 'flat' ? 0 : 7, limit(q)) ||
       q.height % 7 !== 0 ||
-      (q.kind === 'corner' && q.width !== q.length) ||
+      (isCorner(q.kind) && q.width !== q.length) ||
       !fits(park, q)
     )
       throw Error('Invalid or overlapping park pieces')

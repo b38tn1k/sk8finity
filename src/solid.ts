@@ -90,6 +90,16 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clea
       const revolved = keep(M.revolve([cut], 256, 90))
       const cutter = move(keep(revolved.rotate(0, 0, 180)), l, w, 0)
       parts.push(keep(box(0, 0, base, l, w, FLOOR - base + p.height).subtract(cutter)))
+    } else if (p.kind === 'outer') {
+      // Sweep outwards from the high corner. The square floor continues
+      // past the toe, so its two outside edges meet flat tiles everywhere.
+      const transition = pts.slice(0, -1)
+      const section: Point[] = [
+        [0, base],
+        [transition.at(-1)![0], base],
+        ...transition.reverse().map(([x, z]): Point => [x, FLOOR + z]),
+      ]
+      parts.push(box(0, 0, base, l, w, FLOOR - base), keep(M.revolve([section], 256, 90)))
     } else if (p.kind === 'pavement') {
       const { vertices, triangles } = pavement(p, FLOOR - base)
       const deck = keep(
@@ -129,6 +139,9 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clea
       if (p.kind === 'corner') {
         const lip = copingSection.map(([x, dz]): Point => [l - deck - x, z + dz]).reverse()
         parts.push(move(keep(keep(M.revolve([lip], 256, 90)).rotate(0, 0, 180)), l, w, 0))
+      } else if (p.kind === 'outer') {
+        const lip = copingSection.map(([x, dz]): Point => [deck + x, z + dz])
+        parts.push(keep(M.revolve([lip], 256, 90)))
       } else parts.push(move(across(copingSection, w), deck, w, z))
     }
     if (p.kind === 'pad' || p.kind === 'ledge') {

@@ -6,6 +6,7 @@ import {
   create,
   dims,
   feature,
+  isCorner,
   kinds,
   palette,
   PITCH,
@@ -218,21 +219,39 @@ export function pieceMesh(p: Piece) {
   }
   if (p.kind === 'pavement') {
     hazards(g, p, accent)
-  } else if (p.kind === 'corner') {
+  } else if (isCorner(p.kind)) {
+    // Start each sweep at its pole. The inner corner has the flat at
+    // the pole, while the outer one has the high deck there.
+    const outer = p.kind === 'outer'
+    const rings = outer ? points : points.slice().reverse()
+    const last = rings.length - 2
     const polar = (i: number, j: number): V => {
-      const [x, z] = points[i],
+      const [x, z] = rings[i],
         a = (j * Math.PI) / 64
-      return [l - (l - x) * Math.cos(a), w - (l - x) * Math.sin(a), z]
+      return outer
+        ? [x * Math.cos(a), x * Math.sin(a), z]
+        : [l - (l - x) * Math.cos(a), w - (l - x) * Math.sin(a), z]
     }
+    const far: V = outer ? [l, w, 0] : [0, 0, h]
+    const u: V = [l, 0, far[2]],
+      v: V = [0, w, far[2]]
     for (let j = 0; j < 32; j++) {
-      top.tri([0, 0, h], polar(1, j), polar(1, j + 1))
-      for (let i = 1; i < points.length - 1; i++)
+      top.tri(polar(0, j), polar(1, j), polar(1, j + 1))
+      for (let i = 1; i < last; i++)
         top.quad(polar(i, j), polar(i + 1, j), polar(i + 1, j + 1), polar(i, j + 1))
+      top.tri(far, polar(last, j + 1), polar(last, j))
     }
-    top.tri([0, 0, h], [0, w, h], polar(1, 0))
-    top.tri([0, 0, h], [l, 0, h], polar(1, 32))
-    wall([0, 0, h], [l, 0, h])
-    wall([0, w, h], [0, 0, h])
+    top.tri(far, polar(last, 0), outer ? u : v)
+    top.tri(far, outer ? v : u, polar(last, 32))
+    wall(outer ? u : v, far)
+    wall(far, outer ? v : u)
+    for (let i = 1; i < rings.length; i++) {
+      const [a, z] = rings[i - 1],
+        [b, next] = rings[i]
+      const edge = outer ? 0 : l
+      wall([a, edge, z], [b, edge, next])
+      wall([edge, b, next], [edge, a, z])
+    }
   } else {
     for (let i = 1; i < points.length; i++) {
       const [x, z] = points[i - 1],
@@ -251,27 +270,20 @@ export function pieceMesh(p: Piece) {
   }
   if (p.coping) {
     const deckEdge = points[1][0]
-    const lip = extrusion(copingSection, w, p.kind === 'corner' ? 32 : 1)
+    const lip = extrusion(copingSection, w, isCorner(p.kind) ? 32 : 1)
     lip.rotateX(Math.PI / 2).translate(deckEdge, w, h)
-    if (p.kind === 'corner') {
-      // Sweep the straight section along the same radius as the transition.
+    if (isCorner(p.kind)) {
+      // Bend the same lip around the high deck or the low flat.
       const v = lip.getAttribute('position')
       for (let i = 0; i < v.count; i++) {
-        const a = ((1 - v.getY(i) / w) * Math.PI) / 2,
-          r = l - v.getX(i)
-        v.setXY(i, l - r * Math.cos(a), w - r * Math.sin(a))
+        const a = ((v.getY(i) / w) * Math.PI) / 2,
+          x = v.getX(i)
+        if (p.kind === 'outer') v.setXY(i, x * Math.cos(a), x * Math.sin(a))
+        else v.setXY(i, l - (l - x) * Math.sin(a), w - (l - x) * Math.cos(a))
       }
       lip.computeVertexNormals()
     }
     add(g, lip, paint('#a9abbb'))
-  }
-  if (p.kind === 'corner') {
-    for (let i = 1; i < points.length; i++) {
-      const [a, z] = points[i - 1],
-        [b, v] = points[i]
-      wall([b, w, v], [a, w, z])
-      wall([l, a, z], [l, b, v])
-    }
   }
   if (top.xyz.length) top.build(g, paint(deck, rock))
   if (side.xyz.length) side.build(g, paint(accent))
@@ -425,27 +437,30 @@ export function outline(p: Piece, park: Park, color: string, ghost = false) {
     mesh.renderOrder = 40
     g.add(mesh)
   }
+  const corner = isCorner(p.kind)
+  const joiningSide = p.kind === 'outer' ? -1 : 1
+  const edgeHeight = (s: number) => (s === -1 ? prof[0][1] : prof.at(-1)![1])
   for (const s of [-1, 1]) {
     const cross = prof.map(([x, z]): V => [x - w / 2, (s * d) / 2, z + 0.75])
-    if (p.kind !== 'corner' || s === 1) line(cross)
-    else
+    const edge: V[] = [
+      [-w / 2, (s * d) / 2, edgeHeight(s) + 0.75],
+      [w / 2, (s * d) / 2, edgeHeight(s) + 0.75],
+    ]
+    if (corner) {
+      const side = s === joiningSide ? cross : edge
+      line(side)
+      line(side.map(([x, y, z]) => [y, x, z]))
+    } else {
+      line(cross)
       line([
-        [-w / 2, -d / 2, p.height + 0.75],
-        [w / 2, -d / 2, p.height + 0.75],
-      ])
-    if (p.kind === 'corner' && s === 1) line(cross.map(([x, y, z]) => [y, x, z]))
-    else {
-      const h = s === -1 ? prof[0][1] : prof.at(-1)![1]
-      line([
-        [(s * w) / 2, d / 2, h + 0.75],
-        [(s * w) / 2, -d / 2, h + 0.75],
+        [(s * w) / 2, -d / 2, edgeHeight(s) + 0.75],
+        [(s * w) / 2, d / 2, edgeHeight(s) + 0.75],
       ])
     }
     wire(s * (w / 2 + 1), 0, 2.3, d + 4, 0.6)
     wire(0, s * (d / 2 + 1), w + 4, 2.3, 0.6)
     for (const sy of [-1, 1]) {
-      const h =
-        (p.kind === 'corner' && sy === -1 ? p.height : s === -1 ? prof[0][1] : prof.at(-1)![1]) + 1
+      const h = edgeHeight(corner && sy !== joiningSide ? sy : s) + 1
       wire(s * (w / 2 - 6), sy * (d / 2 + 1), 16, 2.8, h)
       wire(s * (w / 2 + 1), sy * (d / 2 - 6), 2.8, 16, h)
     }
@@ -571,7 +586,7 @@ export function thumbnails(renderer: T.WebGLRenderer) {
     const p = create(kind),
       mesh = pieceMesh(p)
     scene.add(mesh)
-    if (kind === 'corner') mesh.rotation.z = -Math.PI / 2
+    if (isCorner(kind)) mesh.rotation.z = -Math.PI / 2
     mesh.position.z = -p.height * 0.45
     const size = Math.max(...dims(p), 125)
     camera.zoom = 162 / size

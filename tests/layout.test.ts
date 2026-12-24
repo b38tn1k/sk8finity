@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { create, parsePark, presets, starter, bowl, fits, findSpace, span } from '../src/model'
+import {
+  create,
+  parsePark,
+  presets,
+  starter,
+  bowl,
+  fits,
+  findSpace,
+  span,
+  kinds,
+  everything,
+} from '../src/model'
 import { printPlan, oversize } from '../src/print-plan'
 test('all preset files round-trip and fit', () => {
   for (const [, preset] of presets) {
@@ -25,6 +36,7 @@ test('rejects overlaps, invalid numbers and unusable profiles', () => {
     assert.throws(() => parsePark({ ...p, pieces: [{ ...p.pieces[0], ...patch }] }))
   }
   assert.throws(() => parsePark({ ...p, pieces: [create('corner', 0, 0, 0, { width: 5 })] }))
+  assert.throws(() => parsePark({ ...p, pieces: [create('outer', 0, 0, 0, { width: 5 })] }))
   assert.equal(findSpace(bowl(0), create('rail')), undefined)
   assert.ok(findSpace(p, create('rail')))
 })
@@ -57,4 +69,33 @@ test('rotations deduplicate but a selected export has only one part', () => {
   const one = printPlan(park, { ...opts, selected: park.pieces[1].id })
   assert.equal(one.length, 1)
   assert.equal(one[0].count, 1)
+})
+
+test('One with everything places every model and fits a 220 mm printer', () => {
+  const park = everything()
+  assert.equal(park.name, 'One with everything')
+  assert.ok(presets.some(([name, make]) => name === park.name && make === everything))
+  assert.deepEqual(new Set(park.pieces.map((p) => p.kind)), new Set(kinds))
+  const parts = printPlan(park, { bed: 216, plates: true, floor: true })
+  assert.ok(parts.every((p) => !oversize(p, 216)))
+  assert.deepEqual(new Set(parts.filter((p) => !p.plate).map((p) => p.piece.kind)), new Set(kinds))
+  const shape = { length: 3, width: 3, height: 63 }
+  const corners = printPlan(
+    {
+      ...park,
+      pieces: [
+        create('corner', 0, 0, 0, shape),
+        create('outer', 4, 0, 1, shape),
+        create('outer', 8, 0, 2, shape),
+      ],
+    },
+    { bed: 216, plates: false, floor: false },
+  )
+  assert.deepEqual(
+    corners.map((p) => [p.name, p.count]),
+    [
+      ['corner-3x3-63mm-coping', 1],
+      ['outer-3x3-63mm-coping', 2],
+    ],
+  )
 })

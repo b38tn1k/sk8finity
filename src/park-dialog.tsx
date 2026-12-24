@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowRight, Check, Grid2X2, MousePointer2, Plus } from 
 import { Dialog } from './dialogs'
 import {
   clamp,
+  isCorner,
   palette,
   parsePark,
   PITCH,
@@ -45,12 +46,16 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
         fill={color}
         fillOpacity={invalid ? 0.65 : 0.3}
       />
-      {p.kind === 'corner' ? (
-        <>
+      {isCorner(p.kind) ? (
+        <g transform={p.kind === 'outer' ? `rotate(180 ${l / 2} ${w / 2})` : undefined}>
           {[0.32, 0.54, 0.75].map((r) => (
-            <path key={r} d={`M${l * (1 - r)},${w} A${l * r},${w * r} 0 0 1 ${l},${w * (1 - r)}`} />
+            <path
+              key={r}
+              strokeWidth={(p.kind === 'outer' ? r === 0.32 : r === 0.75) ? 0.23 : undefined}
+              d={`M${l * (1 - r)},${w} A${l * r},${w * r} 0 0 1 ${l},${w * (1 - r)}`}
+            />
           ))}
-        </>
+        </g>
       ) : p.kind === 'rail' ? (
         <path strokeWidth=".32" d={`M.28 ${w / 2} H${l - 0.28}`} />
       ) : p.kind === 'funbox' ? (

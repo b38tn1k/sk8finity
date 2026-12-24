@@ -530,7 +530,10 @@ export function HelpDialog({ close }: { close: () => void }) {
         environment. Save downloads an editable JSON file. Open restores it on any device. Undo brings back
         the previous park.
       </p>
-      <p>Match the length, rise and coping of adjacent quarter pipes and corners.</p>
+      <p>
+        Use Bowl corner for an inside bend and Outer corner to wrap around a platform. Match the length,
+        height and coping to the adjoining quarter pipes.
+      </p>
       <h3>
         <FileBox /> Print shop
       </h3>

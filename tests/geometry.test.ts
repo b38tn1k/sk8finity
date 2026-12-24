@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
-import { create, dims, profile, kinds, limit, minLength, type Piece } from '../src/model'
+import { create, dims, profile, isCorner, kinds, limit, minLength, type Piece } from '../src/model'
 import { generate } from '../src/solid'
 import { clearances } from '../src/printers'
 import { railSections } from '../src/sections'
@@ -98,7 +98,7 @@ for (const kind of kinds)
     const tiny = {
       ...p,
       length,
-      width: kind === 'corner' ? length : 1,
+      width: isCorner(kind) ? length : 1,
       height: kind === 'flat' ? 0 : 7,
       steps: 8,
       coping: false,
@@ -114,6 +114,7 @@ test('corner and straight have identical seam profiles', () => {
       const corner = create('corner', 0, 0, 0, { length, width: length, height })
       const straight = create('quarter', 0, 0, 0, { length, width: 3, height })
       const points = profile(corner)
+      assert.deepEqual(profile({ ...corner, kind: 'outer' }), points)
       assert.deepEqual(points, profile(straight))
       assert.equal(points.at(-1)![1], 0)
       assert.equal(points[1][1], height)
@@ -142,9 +143,34 @@ test('every rail length and height forms a closed solid with self-supporting fac
 })
 
 test('straight and curved coping stay printable at minimum and maximum rise', () => {
-  for (const kind of ['quarter', 'corner'] as const)
+  for (const kind of ['quarter', 'corner', 'outer'] as const)
     for (const length of [2, 5, 10]) {
-      const p = create(kind, 0, 0, 0, { length, width: kind === 'corner' ? length : 1 })
+      const p = create(kind, 0, 0, 0, { length, width: isCorner(kind) ? length : 1 })
       for (const height of [7, limit(p)]) inspect({ ...p, height })
     }
+})
+
+test('both joining edges of the outer corner STL match the quarter pipe, with or without coping', () => {
+  // Compare exposed transition and lip vertices to a micron. Ignore the
+  // vertical side walls, which may have extra triangulation vertices.
+  function edge(piece: Piece, axis: number) {
+    const data = new DataView(generate(m, piece).buffer)
+    const points = new Set<string>()
+    for (let i = 84; i < data.byteLength; i += 50) {
+      if (Math.abs(data.getFloat32(i, true)) === 1 || Math.abs(data.getFloat32(i + 4, true)) === 1) continue
+      for (let j = i + 12; j < i + 48; j += 12) {
+        const x = data.getFloat32(j + (1 - axis) * 4, true),
+          y = data.getFloat32(j + axis * 4, true),
+          z = data.getFloat32(j + 8, true)
+        if (Math.abs(y) < 0.0001 && z >= 9) points.add(x.toFixed(3) + ',' + z.toFixed(3))
+      }
+    }
+    return points
+  }
+  for (const coping of [true, false]) {
+    const dims = { length: 3, width: 3, height: 63, coping }
+    const straight = edge(create('quarter', 0, 0, 0, dims), 1)
+    assert.ok(straight.size >= 51)
+    for (const axis of [0, 1]) assert.deepEqual(edge(create('outer', 0, 0, 0, dims), axis), straight)
+  }
 })

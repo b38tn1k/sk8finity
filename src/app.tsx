@@ -39,6 +39,8 @@ import {
   School,
   TreePalm,
   Mountain,
+  SatelliteDish,
+  Wind,
   GitBranch,
   FileArchive,
   Music2,
@@ -65,6 +67,7 @@ import {
   kinds,
   create,
   hasCoping,
+  isCorner,
   fits,
   span,
   clamp,
@@ -103,6 +106,8 @@ const skyIcons = {
   Schoolyard: School,
   Boardwalk: TreePalm,
   'Red Rock': Mountain,
+  Roswell: SatelliteDish,
+  'Air Temple': Wind,
   Sunset,
   Midnight: Moon,
   Daybreak: Sun,
@@ -249,7 +254,7 @@ function App() {
   function edit(patch: Partial<Piece>, sliding = false) {
     if (!p) return
     let q = { ...p, ...patch }
-    if (q.kind === 'corner') q.width = q.length
+    if (isCorner(q.kind)) q.width = q.length
     q.height = Math.min(limit(q), q.height)
     if (draft) {
       setDraft(q)
@@ -750,7 +755,7 @@ function App() {
                   value={p.length}
                   change={(length) => edit({ length })}
                 />
-                {p.kind !== 'corner' ? (
+                {!isCorner(p.kind) ? (
                   <Step
                     label="Width"
                     min={1}
