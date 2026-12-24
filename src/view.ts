@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { spot } from './spots'
+import { ParkTour } from './demo'
 import { constrainView, nearPlane } from './navigation'
 import { dispose, fingerboard, ground, lighting, outline, pieceMesh, place, thumbnails } from './meshes'
 import { clamp, fits, PITCH, span, type Mode, type Park, type Piece } from './model'
@@ -10,6 +11,7 @@ export type Snapshot = {
   selection: string
   place: Piece | null
   mode: Mode
+  demo: boolean
   grid: boolean
   retro: boolean
   board: boolean
@@ -30,6 +32,7 @@ export class View {
     powerPreference: 'high-performance',
   })
   camera = new T.PerspectiveCamera(43, 1, 1, 12000)
+  private tour?: ParkTour
   scene = new T.Scene()
   lights = lighting(this.scene)
   controls: OrbitControls
@@ -89,7 +92,7 @@ export class View {
     el.addEventListener(
       'wheel',
       (e) => {
-        if (this.state.mode === 'fly') {
+        if (!this.tour && this.state.mode === 'fly') {
           e.preventDefault()
           this.camera.position.addScaledVector(
             this.camera.getWorldDirection(new T.Vector3()),
@@ -112,6 +115,7 @@ export class View {
       'keydown',
       (e) => {
         if (
+          this.tour ||
           (e.target as HTMLElement)?.closest('input,select,textarea,dialog') ||
           e.altKey ||
           e.metaKey ||
@@ -157,7 +161,7 @@ export class View {
       b = next.park
     this.state = next
     const resize = !a || a.cols !== b.cols || a.rows !== b.rows
-    if (old?.retro !== next.retro || resize) this.resize()
+    if (resize || old.retro !== next.retro || old.demo !== next.demo) this.resize()
     if (resize || old.grid !== next.grid) {
       if (this.platform) dispose(this.platform)
       this.platform = ground(b, next.grid)
@@ -197,8 +201,16 @@ export class View {
       }
       place(obj, p, b)
     }
-    this.environment.root.visible = next.mode !== 'top'
-    this.scene.background = new T.Color(next.mode === 'top' ? '#292938' : '#1a1927')
+    if (old?.demo !== next.demo || (next.demo && a !== b)) {
+      this.stopDrag()
+      this.movement.clear()
+      this.tour = next.demo
+        ? new ParkTour(b, this.board && new T.Box3().setFromObject(this.board))
+        : undefined
+      this.host.style.opacity = next.demo ? '0' : ''
+    }
+    this.environment.root.visible = next.demo || next.mode !== 'top'
+    this.scene.background = new T.Color(this.environment.root.visible ? '#1a1927' : '#292938')
     if (this.cursor) dispose(this.cursor)
     this.cursor = undefined
     const sel = b.pieces.find((p) => p.id === next.selection)
@@ -226,6 +238,9 @@ export class View {
     const ratio = this.state.retro ? Math.min(0.8, 760 / w) : Math.min(window.devicePixelRatio, 1.65)
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(w, h, false)
+    // The letterboxed preview has its own lens. Don't refit the editor
+    // camera when hiding the inspector changes the available space.
+    if (this.state.demo) return
     const changed = Math.abs(this.camera.aspect - w / h) > 0.001
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -319,7 +334,7 @@ export class View {
     return this.state.park.pieces.find((p) => p.id === o?.userData.piece)
   }
   down = (e: PointerEvent) => {
-    if (e.button !== 0 || this.drag) return
+    if (this.tour || e.button !== 0 || this.drag) return
     const { clientX: x, clientY: y } = e,
       s = this.state
     const p = s.mode === 'fly' || s.place || e.shiftKey ? undefined : this.pick(x, y)
@@ -339,6 +354,7 @@ export class View {
     }
   }
   move = (e: PointerEvent) => {
+    if (this.tour) return
     const d = this.drag,
       x = e.clientX,
       y = e.clientY
@@ -433,7 +449,7 @@ export class View {
   }
   stopDrag() {
     this.drag = undefined
-    this.controls.enabled = this.state?.mode !== 'fly'
+    this.controls.enabled = !this.state?.demo && this.state?.mode !== 'fly'
     this.clearGhost()
   }
   tick = (t: number) => {
@@ -441,6 +457,15 @@ export class View {
     const dt = Math.min(0.06, (t - this.last) / 1000)
     this.last = t
     if (!this.state) return
+    if (this.tour) {
+      const canvas = this.renderer.domElement
+      if (!canvas.width || !canvas.height) return
+      const opacity = this.tour.advance(dt, canvas.width / canvas.height)
+      this.host.style.opacity = String(opacity)
+      this.environment?.update(this.tour.camera, false)
+      this.renderer.render(this.scene, this.tour.camera)
+      return
+    }
     const c = this.camera
     if (this.state.mode === 'fly' && this.movement.size) {
       const hit = (k: string) => Number(this.movement.has(k))

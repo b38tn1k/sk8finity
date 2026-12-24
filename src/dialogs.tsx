@@ -568,7 +568,8 @@ export function HelpDialog({ close }: { close: () => void }) {
       </h3>
       <p>
         Drag the background to orbit. Right-drag to pan. Scroll or pinch to zoom. In Fly, drag to look, use
-        WASD to move, Q and E for elevation, and Shift for speed.
+        WASD to move, Q and E for elevation, and Shift for speed. Demo loops through cinematic views of
+        your park. Click the picture or press Escape to return to your camera.
       </p>
       <h3>
         <Radio /> sk8finity FM
@@ -583,6 +584,7 @@ export function HelpDialog({ close }: { close: () => void }) {
       <div className="keys">
         {[
           ['1 / 2 / 3', 'Orbit / Fly / Top'],
+          ['4', 'Start or stop Demo'],
           ['F', 'Frame park'],
           ['R', 'Rotate 90°'],
           ['D', 'Duplicate'],

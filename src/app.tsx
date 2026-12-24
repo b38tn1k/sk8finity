@@ -13,6 +13,7 @@ import {
   Undo2,
   Redo2,
   Orbit,
+  Clapperboard,
   Scan,
   Grid3X3,
   PawPrint,
@@ -159,6 +160,9 @@ function App() {
   const [grid, toggleGrid] = useState(true),
     [retro, toggleRetro] = useState(true)
   const [board, toggleBoard] = useState(true)
+  const [demo, setDemo] = useState(false)
+  const hud = useRef<HTMLDivElement>(null)
+  const demoButton = useRef<HTMLButtonElement>(null)
   const [focus, toggleFocus] = useState(false),
     [mobile, setMobile] = useState(false)
   const [modal, show] = useState<null | 'export' | 'project' | 'help' | 'new' | 'presets'>(null)
@@ -306,6 +310,15 @@ function App() {
     cancel()
     setMode(m)
   }
+  function startDemo() {
+    if (!view.current) return
+    showSky(false)
+    setDemo(true)
+  }
+  function exitDemo() {
+    setDemo(false)
+    requestAnimationFrame(() => demoButton.current?.focus({ preventScroll: true }))
+  }
   const actions = useRef({ drop, select, cancel, toast, navigate })
   actions.current = { drop, select, cancel, toast, navigate }
   useLayoutEffect(() => {
@@ -335,8 +348,34 @@ function App() {
     }
   }, [])
   useLayoutEffect(() => {
-    view.current?.update({ park, selection: selected, place: draft, grid, retro, mode, board })
-  }, [park, selected, draft, mode, grid, retro, board])
+    view.current?.update({
+      park,
+      mode,
+      demo,
+      retro,
+      board,
+      selection: demo ? '' : selected,
+      place: demo ? null : draft,
+      grid: !demo && grid,
+    })
+  }, [park, selected, draft, mode, grid, retro, board, demo])
+  useEffect(() => {
+    if (!demo) return
+    const bar = hud.current!
+    let timeout: number
+    const reveal = () => {
+      bar.classList.remove('idle')
+      clearTimeout(timeout)
+      timeout = window.setTimeout(() => bar.classList.add('idle'), 3000)
+    }
+    reveal()
+    window.addEventListener('pointermove', reveal)
+    return () => {
+      clearTimeout(timeout)
+      window.removeEventListener('pointermove', reveal)
+      bar.classList.remove('idle')
+    }
+  }, [demo])
   useLayoutEffect(() => {
     const shelf = tray.current!
     const measure = () => setTrayOverflows(shelf.scrollWidth > shelf.clientWidth)
@@ -363,6 +402,10 @@ function App() {
       )
         return
       const k = e.key.toLowerCase()
+      if (demo) {
+        if (!e.repeat && (k === 'escape' || (k === '4' && !e.ctrlKey && !e.metaKey))) exitDemo()
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         if (k === 'z') {
           e.preventDefault()
@@ -387,6 +430,7 @@ function App() {
       if (k === 'f') view.current?.fit()
       if (k === 'g') toggleGrid((v) => !v)
       if (['1', '2', '3'].includes(k)) navigate(tools[+k - 1][0])
+      if (k === '4' && !e.repeat && !e.altKey) startDemo()
       if (mode === 'fly' || e.repeat) return
       if (k === 'r') rotate()
       if (k === 'd') duplicate()
@@ -422,7 +466,9 @@ function App() {
   const active = mode === 'fly'
   return (
     <main
-      className={(focus ? 'focus ' : '') + (mobile ? 'sheet ' : '') + (retro ? 'retro' : '')}
+      className={[demo && 'demo', (demo || focus) && 'focus', !demo && mobile && 'sheet', retro && 'retro']
+        .filter(Boolean)
+        .join(' ')}
       onPointerDown={(e) => {
         if (!(e.target as Element).closest('.sky')) showSky(false)
       }}
@@ -545,19 +591,39 @@ function App() {
             }}
           />
           {error && <div className="fatal">{error}</div>}
-          <div className="hud">
+          {demo && (
+            <>
+              <button className="demo-screen" aria-label="Return to editor" onClick={exitDemo} />
+              <div className="demo-title">
+                <span>{park.sky}</span>
+                <strong>{park.name}</strong>
+              </div>
+            </>
+          )}
+          <div className="hud" ref={hud}>
             <div className="segment dark">
               {tools.map(([k, name, I]) => (
                 <button
                   key={k}
+                  aria-label={name}
                   title={name + ' camera'}
                   aria-pressed={mode === k}
                   onClick={() => navigate(k)}
                 >
                   <I />
-                  {name}
+                  <span>{name}</span>
                 </button>
               ))}
+              <button
+                ref={demoButton}
+                title="Cinematic park preview (4)"
+                aria-label="Demo"
+                disabled={!!error}
+                onClick={startDemo}
+              >
+                <Clapperboard />
+                <span>Demo</span>
+              </button>
             </div>
             <button
               className="icon dark fit"
@@ -633,6 +699,11 @@ function App() {
             >
               {focus ? <Minimize /> : <Maximize />}
             </button>
+            {demo && (
+              <button className="dark demo-exit" onClick={exitDemo} title="Exit demo (Esc)">
+                <X /> Exit demo
+              </button>
+            )}
           </div>
           <div className="lower">
             <button
