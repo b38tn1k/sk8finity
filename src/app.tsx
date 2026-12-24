@@ -40,7 +40,6 @@ import {
   Radiation,
   Wind,
   GitBranch,
-  FileArchive,
   ArrowUpRight,
   ArrowUp,
   ArrowDown,
@@ -164,6 +163,7 @@ function App() {
     [mobile, setMobile] = useState(false)
   const [modal, show] = useState<null | 'export' | 'project' | 'help' | 'new' | 'presets'>(null)
   const [images, setImages] = useState<Record<string, string | undefined>>({})
+  const [trayOverflows, setTrayOverflows] = useState(false)
   const [hint, setHint] = useState(''),
     [saved, setSaved] = useState(true),
     [error, setError] = useState('')
@@ -337,6 +337,16 @@ function App() {
   useLayoutEffect(() => {
     view.current?.update({ park, selection: selected, place: draft, grid, retro, mode, board })
   }, [park, selected, draft, mode, grid, retro, board])
+  useLayoutEffect(() => {
+    const shelf = tray.current!
+    const measure = () => setTrayOverflows(shelf.scrollWidth > shelf.clientWidth)
+    const observer = new ResizeObserver(measure)
+    observer.observe(shelf)
+    // Card widths can change independently when fonts load or the viewport gets shorter.
+    for (const card of shelf.children) observer.observe(card)
+    measure()
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify({ ...park, editorRevision: 2 }))
@@ -535,7 +545,7 @@ function App() {
             }}
           />
           {error && <div className="fatal">{error}</div>}
-          <div className="hud-left">
+          <div className="hud">
             <div className="segment dark">
               {tools.map(([k, name, I]) => (
                 <button
@@ -557,8 +567,7 @@ function App() {
             >
               <Focus />
             </button>
-          </div>
-          <div className="hud-right">
+            <RadioPlayer />
             <div className="sky">
               <button
                 className="dark skybutton"
@@ -625,7 +634,6 @@ function App() {
               {focus ? <Minimize /> : <Maximize />}
             </button>
           </div>
-          <RadioPlayer />
           <div className="lower">
             <button
               className="boardtag dark"
@@ -886,21 +894,25 @@ function App() {
         <div className="shelf-title">
           <Layers3 />
           Piece library<span className="instruction">Drag onto the grid or click to place</span>
-          <div className="spacer" />
-          <button
-            className="icon"
-            aria-label="Previous pieces"
-            onClick={() => tray.current?.scrollBy({ left: -390, behavior: 'smooth' })}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="icon"
-            aria-label="Next pieces"
-            onClick={() => tray.current?.scrollBy({ left: 390, behavior: 'smooth' })}
-          >
-            <ChevronRight />
-          </button>
+          {trayOverflows && (
+            <>
+              <div className="spacer" />
+              <button
+                className="icon"
+                aria-label="Previous pieces"
+                onClick={() => tray.current?.scrollBy({ left: -390, behavior: 'smooth' })}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                className="icon"
+                aria-label="Next pieces"
+                onClick={() => tray.current?.scrollBy({ left: 390, behavior: 'smooth' })}
+              >
+                <ChevronRight />
+              </button>
+            </>
+          )}
         </div>
         <div ref={tray} className="shelf">
           {kinds.map((kind, i) => (
@@ -984,17 +996,9 @@ function App() {
               href="https://github.com/b38tn1k/sk8finity"
               target="_blank"
               rel="noopener noreferrer"
-              title="Open source on GitHub"
             >
               <GitBranch />
-              GitHub
-            </a>
-            <a
-              href="https://github.com/b38tn1k/sk8finity/archive/refs/heads/main.zip"
-              title="Download sk8finity source code"
-            >
-              <FileArchive />
-              Source ZIP
+              Grab the code or request features on GitHub
             </a>
           </nav>
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
-  ChevronUp,
+  ChevronDown,
   Download,
   LoaderCircle,
   Music2,
@@ -242,7 +242,7 @@ export function RadioPlayer() {
           <Play fill="currentColor" />
         )}
       </button>
-      <button aria-label="Next track" title="Next track" onClick={next}>
+      <button className="fm-next" aria-label="Next track" title="Next track" onClick={next}>
         <SkipForward fill="currentColor" />
       </button>
     </>
@@ -330,7 +330,7 @@ export function RadioPlayer() {
             <i />
             <i />
           </span>
-          <ChevronUp />
+          <ChevronDown />
         </button>
         {!open && transport}
       </div>

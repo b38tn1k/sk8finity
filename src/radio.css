@@ -1,12 +1,10 @@
 .stage {
   container-type: size;
 }
-.radio {
-  position: absolute;
-  z-index: 3;
-  bottom: 9px;
-  left: 50%;
-  transform: translateX(-50%);
+.hud .radio {
+  position: relative;
+  flex: 0 1 278px;
+  min-width: 0;
   --fm-card: #181820;
   --fm-line: #373742;
   --fm-silver: #b3b2c4;
@@ -46,14 +44,15 @@
   align-items: center;
 }
 .fm-strip {
-  padding: 5px;
+  container: fm / inline-size;
+  padding: 2px;
   gap: 3px;
   background: #15151df5;
   border-radius: 9px;
   box-shadow: 0 2px 12px #0e081c33;
 }
 .radio .fm-expand {
-  width: auto;
+  flex: 1;
   min-width: 0;
   gap: 8px;
   justify-content: flex-start;
@@ -69,6 +68,11 @@
   display: block;
   box-shadow: 0 0 0 1px #ffffff12;
 }
+.fm-expand .fm-cover {
+  max-width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+}
 .fm-brand {
   font: italic 800 17px/0.98 var(--display);
   letter-spacing: 0.2px;
@@ -83,7 +87,8 @@
 }
 .fm-label {
   display: grid;
-  width: 106px;
+  flex: 1;
+  min-width: 0;
   gap: 3px;
   overflow: hidden;
 }
@@ -171,9 +176,8 @@
   box-shadow: 0 15px 50px #08051bbb;
   border-radius: 12px;
   position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 0;
+  left: 0;
 }
 .fm-open .fm-strip {
   visibility: hidden;
@@ -181,7 +185,7 @@
 }
 .fm-panel {
   width: min(356px, calc(100cqw - 28px));
-  max-height: calc(100cqh - 20px);
+  max-height: calc(100cqh - 28px);
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -420,7 +424,7 @@
   color: var(--fm-silver);
 }
 .fm-notice {
-  bottom: 54px;
+  top: 46px;
   width: 265px;
   pointer-events: none;
   padding: 10px;
@@ -447,7 +451,7 @@
 @keyframes fm-in {
   from {
     opacity: 0;
-    translate: 0 9px;
+    translate: 0 -9px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -457,49 +461,13 @@
     animation: none;
   }
 }
-@container (max-width:934px) {
-  .stage .lower .hints {
+/* Use the space left by the camera and the current scene name. */
+@container fm (max-width: 256px) {
+  .fm-expand .fm-bars {
     display: none;
   }
-  .radio {
-    left: auto;
-    right: 11px;
-    transform: none;
-  }
-  .fm-panel,
-  .fm-notice {
-    left: auto;
-    right: 0;
-    transform: none;
-  }
 }
-@media (max-width: 900px) {
-  .radio {
-    bottom: 7px;
-  }
-  .stage .radio {
-    left: auto;
-    transform: none;
-    right: 58px;
-  }
-  .focus .radio {
-    right: 10px;
-  }
-  .fm-panel {
-    right: -45px;
-  }
-  .focus .fm-panel {
-    right: 0;
-  }
-}
-@container (max-width:555px) {
-  .fm-label {
-    width: 74px;
-  }
-  .fm-brand {
-    font-size: 15px;
-  }
-  .fm-expand .fm-bars,
+@container fm (max-width: 225px) {
   .radio .fm-expand svg {
     display: none;
   }
@@ -507,45 +475,38 @@
     gap: 5px;
     padding: 0 3px 0 0;
   }
-  .radio .fm-strip {
-    gap: 1px;
-    padding: 4px;
-  }
-  .radio {
-    bottom: 5px;
-  }
-  .stage .lower .boardtag i,
-  .stage .lower .boardtag i ~ svg {
-    display: none;
-  }
-  .fm-notice {
-    right: 0;
+  .fm-label .fm-brand {
+    font-size: 15px;
   }
 }
-@container (max-width:470px) {
+@container fm (max-width: 188px) {
   .fm-expand .fm-label {
     display: none;
   }
+  .radio .fm-expand {
+    justify-content: center;
+    padding: 0;
+  }
+}
+@container fm (128px <= width <= 188px) {
   .fm-expand .fm-bars {
     display: flex;
   }
-  .stage .lower .boardtag {
-    padding: 0 6px;
-    gap: 4px;
+}
+@container fm (max-width: 95px) {
+  .fm-strip .fm-next {
+    display: none;
   }
 }
-@container (max-width:397px) {
-  .stage .lower .boardtag {
-    font-size: 0;
-    gap: 0;
+@container (max-width: 640px) {
+  /* Anchor the playlist to the whole toolbar on narrow screens. */
+  .hud .radio {
+    position: static;
   }
-  .stage .lower .boardtag .grid-size {
-    font: 500 10px var(--mono);
-    margin-left: 5px;
-  }
-  .fm-notice {
-    right: 0;
-    max-width: calc(100cqw - 75px);
+  .fm-panel {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%, 376px);
   }
 }
 @container (max-height:420px) {
@@ -559,9 +520,6 @@
   }
   .fm-track strong {
     font-size: 18px;
-  }
-  .fm-panel {
-    max-height: calc(100cqh - 14px);
   }
   .fm-heading {
     padding-block: 2px;

@@ -253,8 +253,7 @@ header {
 .retro .stage:after {
   background: repeating-linear-gradient(0deg, transparent 0 2px, #190f3010 2px 3px);
 }
-.hud-left,
-.hud-right,
+.hud,
 .lower,
 .placing,
 .toast,
@@ -265,13 +264,13 @@ header {
   position: absolute;
   z-index: 2;
 }
-.hud-left {
-  top: 17px;
-  left: 18px;
+.hud {
+  inset: 17px 18px auto;
+  pointer-events: none;
 }
-.hud-right {
-  top: 17px;
-  right: 18px;
+.hud > * {
+  pointer-events: auto;
+  flex-shrink: 0;
 }
 .dark,
 .toast,
@@ -318,6 +317,7 @@ header {
 }
 .sky {
   position: relative;
+  margin-left: auto;
 }
 .skybutton {
   gap: 8px;
@@ -945,11 +945,8 @@ h3 {
   .lower .hints {
     font-size: 11px;
   }
-  .hud-left {
-    left: 11px;
-  }
-  .hud-right {
-    right: 11px;
+  .hud {
+    inset-inline: 11px;
   }
   .segment button,
   .skybutton {
@@ -1014,8 +1011,7 @@ h3 {
   footer {
     padding: 0 11px;
   }
-  .hud-left,
-  .hud-right {
+  .hud {
     top: 11px;
   }
   .lower {
@@ -1083,16 +1079,9 @@ h3 {
     font-size: 12px;
     padding: 0 7px;
   }
-  .hud-left,
-  .hud-right {
+  .hud {
     gap: 5px;
-    top: 10px;
-  }
-  .hud-left {
-    left: 8px;
-  }
-  .hud-right {
-    right: 8px;
+    inset: 10px 8px auto;
   }
   .skybutton,
   .dark.icon {
@@ -1130,6 +1119,11 @@ h3 {
     padding: 18px;
   }
 }
+@container (max-width: 700px) {
+  .hud .segment button svg {
+    display: none;
+  }
+}
 @media (max-width: 470px) {
   header .help {
     display: none;
@@ -1141,13 +1135,10 @@ h3 {
   .project span {
     max-width: 22vw;
   }
-  .stage .segment button svg {
-    display: none;
-  }
   .stage .segment button {
-    padding: 0 10px;
+    padding: 0 6px;
   }
-  .hud-right .skybutton svg:last-child {
+  .hud .skybutton svg:last-child {
     display: none;
   }
   .skybutton {
@@ -1178,8 +1169,7 @@ h3 {
   .shelf {
     grid-auto-columns: minmax(106px, 1fr);
   }
-  .hud-left,
-  .hud-right {
+  .hud {
     top: 6px;
   }
   .lower {
@@ -1236,7 +1226,7 @@ h3 {
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
-.hud-right:has(.skymenu) {
+.hud:has(.skymenu, .fm-open) {
   z-index: 5;
 }
 @media (max-width: 880px) {
