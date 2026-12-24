@@ -1,15 +1,40 @@
 import * as T from 'three'
-import { canvas, random, texture, wrapPanorama, panorama } from './art'
-import { roof } from './meshes'
+import { canvas, random, texture, wrapPanorama } from './art'
 import { surround } from './surround'
 import { warehouse } from './warehouse'
 import { hangar } from './hangar'
-import { terrainScale, groundRows } from './horizon'
+import { terrainScale, groundRows, skyDome } from './horizon'
 import { airTemple } from './skylines'
 import type { Park, Sky } from './model'
-type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard' | 'Air Temple'
+type Outdoor = keyof typeof groundRows
 type Pixel = [number, number]
-function outdoors(sky: Outdoor) {
+
+// Only this scene fetches a pre-rendered image. Keep the dome and the ground
+// on the same texture uniform, including while the image is decoding.
+function dreamSky(invalidate: () => void) {
+  const swatch = canvas(1, 1)
+  swatch.fillStyle = '#47325e'
+  swatch.fillRect(0, 0, 1, 1)
+  const dome = skyDome(texture(swatch))
+  const image = new Image()
+  image.onload = () => {
+    const map = new T.Texture(image)
+    map.colorSpace = T.SRGBColorSpace
+    map.wrapS = T.RepeatWrapping
+    map.anisotropy = 4
+    map.needsUpdate = true
+    dome.map.dispose()
+    dome.map = dome.sky.pano.value = map
+    invalidate()
+  }
+  // Leaving the scene (or resizing the park) also disposes the placeholder.
+  dome.map.addEventListener('dispose', () => (image.onload = null))
+  image.src = new URL('./assets/sloppy-puppy-slugs.webp', import.meta.url).href
+  return dome
+}
+
+function outdoors(sky: Outdoor, invalidate: () => void) {
+  if (sky === 'Sloppy Puppy Slugs') return dreamSky(invalidate)
   if (sky === 'Air Temple') return airTemple()
   const w = 4096,
     c = canvas(w, 1024),
@@ -346,9 +371,18 @@ function court(park: Park, sky: Outdoor) {
     r = random(17)
   const beach = sky === 'Boardwalk',
     school = sky === 'Schoolyard',
-    temple = sky === 'Air Temple'
-  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : temple ? '#dfad74' : '#65505a'
+    temple = sky === 'Air Temple',
+    dream = sky === 'Sloppy Puppy Slugs'
+  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : temple ? '#dfad74' : dream ? '#382854' : '#65505a'
   c.fillRect(0, 0, 1024, 768)
+  if (dream) {
+    for (const [index, color] of ['#ff7cb5', '#ffa984', '#e8fc79', '#66ffdb', '#88acff'].entries()) {
+      const margin = 14 + index * 7
+      c.strokeStyle = color
+      c.lineWidth = 4
+      c.strokeRect(margin, margin, 1024 - 2 * margin, 768 - 2 * margin)
+    }
+  }
   if (temple) {
     for (let x = 0; x < 1024; x += 64)
       for (let y = 0; y < 768; y += 64) {
@@ -408,7 +442,7 @@ function court(park: Park, sky: Outdoor) {
   }
   const top = new T.MeshStandardMaterial({ map: texture(c, true) })
   const edge = new T.MeshStandardMaterial({
-    color: beach ? '#855443' : school ? '#39414e' : '#964e3d',
+    color: beach ? '#855443' : school ? '#39414e' : dream ? '#30213d' : '#964e3d',
   })
   const slab = new T.Mesh(new T.BoxGeometry(w * 2, d * 2, 54), [edge, edge, edge, edge, top, edge])
   slab.position.z = -43
@@ -456,6 +490,10 @@ function court(park: Park, sky: Outdoor) {
     } else if (school) {
       for (let j = 0; j < 4; j++)
         box(group, 0, -18 - j * 14, 39 - j * 15, ext * 1.48, 14, 14, j % 2 ? '#ffae39' : '#254975')
+    } else if (dream) {
+      // A low edge keeps the whole panorama visible from deck height.
+      box(group, 0, 0, -10, ext * 2, 6, 12, '#241737')
+      box(group, 0, 0, -3, ext * 2, 7, 2, '#8dffe5')
     } else if (temple) {
       const count = Math.ceil(ext / 67)
       for (let j = 0; j <= count; j++) {
@@ -499,26 +537,19 @@ const lighting: Record<Sky, [string, string, number, string]> = {
   'Red Rock': ['#ffded5', '#ffb265', 2.25, '#ffa7a0'],
   'Area 51': ['#c1eeff', '#ecfbeb', 1.85, '#83ffdb'],
   'Air Temple': ['#edfbff', '#ffebba', 2.22, '#ffd2c1'],
-  Sunset: ['#fff5f9', '#ffe0bb', 2.12, '#ffe9ef'],
-  Daybreak: ['#fff5f9', '#fffdf5', 2.12, '#ffe9ef'],
-  Midnight: ['#c4c6ff', '#c9b6ff', 1.05, '#fa96ff'],
+  'Sloppy Puppy Slugs': ['#dbe4ff', '#ffe2fb', 1.92, '#96fff1'],
 }
-export function spot(park: Park) {
+export function spot(park: Park, invalidate: () => void) {
   const sky = park.sky,
     root = new T.Group()
   const [fill, key, intensity, front] = lighting[sky]
   const lights = { fill, key, intensity, front }
   if (sky === 'Warehouse') return { ...warehouse(park), lights }
   if (sky === 'Area 51') return { ...hangar(park), lights }
-  const outdoor =
-    sky === 'Boardwalk' ||
-    sky === 'Schoolyard' ||
-    sky === 'Red Rock' ||
-    sky === 'Air Temple'
-  const bg = outdoor ? outdoors(sky) : panorama(sky)
-  const set = outdoor ? court(park, sky) : { root: roof(park), update: () => {} }
-  const w = park.cols * 21 + (outdoor ? 96 : 80)
-  const d = park.rows * 21 + (outdoor ? 90 : 77)
+  const bg = outdoors(sky, invalidate)
+  const set = court(park, sky)
+  const w = park.cols * 21 + 96
+  const d = park.rows * 21 + 90
   const floor = surround(sky, w, d, bg.sky)
   const radius = Math.hypot(w, d)
   root.add(bg.scene, floor, set.root)
@@ -529,7 +560,7 @@ export function spot(park: Park) {
     update(camera: T.PerspectiveCamera, fly: boolean) {
       set.update(camera, fly)
       bg.update(camera)
-      if (outdoor && sky !== 'Air Temple')
+      if (sky !== 'Air Temple')
         bg.sky.groundScale.value = terrainScale(camera.position, radius, groundRows[sky][0])
     },
   }

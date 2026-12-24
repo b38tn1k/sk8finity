@@ -8,9 +8,7 @@ const colors: Record<Location, string> = {
   Boardwalk: '#dfb880',
   'Red Rock': '#bc6642',
   'Air Temple': '#f5e3d4',
-  Sunset: '#554761',
-  Daybreak: '#707183',
-  Midnight: '#282443',
+  'Sloppy Puppy Slugs': '#47325e',
 }
 
 // A tile in world units so its grain stays in place while the camera moves.

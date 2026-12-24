@@ -1,23 +1,53 @@
 import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { readFileSync } from 'node:fs'
 import { floorZ, groundRows, skyDome, terrainScale } from '../src/horizon'
 import { chamberScale } from '../src/hangar'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, everything, parsePark, restorePark, rooftop, skies, starter } from '../src/model'
+import { blank, everything, parsePark, presets, restorePark, skies, starter } from '../src/model'
 import { printPlan } from '../src/print-plan'
 
 test('Warehouse is the default and only the old untouched autosave upgrades', () => {
   assert.equal(blank().sky, 'Warehouse')
   assert.equal(starter().sky, 'Warehouse')
-  const old = rooftop()
-  assert.equal(restorePark(old).sky, 'Warehouse')
-  assert.deepEqual(restorePark({ ...old, editorRevision: 2 }), old)
-  assert.deepEqual(parsePark(old), old)
+  const old = { ...starter(), name: 'Rooftop Run', sky: 'Sunset' }
+  const demo = restorePark(old)
+  assert.equal(demo.sky, 'Warehouse')
+  assert.equal(demo.name, 'Warehouse 08')
+  const imported = { ...old, sky: 'Boardwalk' }
+  assert.deepEqual(restorePark({ ...old, editorRevision: 2 }), imported)
+  assert.deepEqual(parsePark(old), imported)
   const custom = { ...old, name: 'Night session' }
-  assert.deepEqual(restorePark(custom), custom)
+  assert.deepEqual(restorePark(custom), { ...custom, sky: 'Boardwalk' })
   old.pieces[0].height = 70
-  assert.deepEqual(restorePark(old), old)
+  assert.deepEqual(restorePark(old), { ...old, sky: 'Boardwalk' })
 })
+
+test('retired cityscapes migrate without changing the park or its parts', () => {
+  const park = everything()
+  for (const [old, sky] of Object.entries({
+    Sunset: 'Boardwalk',
+    Midnight: 'Warehouse',
+    Daybreak: 'Schoolyard',
+  })) {
+    assert.ok(!skies.some((name: string) => name === old))
+    const saved = { ...park, sky: old }
+    assert.deepEqual(parsePark(saved), { ...park, sky })
+    assert.deepEqual(restorePark(saved), { ...park, sky })
+  }
+  assert.ok(skies.includes('Sloppy Puppy Slugs'))
+  for (const [name, layout] of presets) {
+    assert.notEqual(name, 'Rooftop Run')
+    assert.ok(skies.includes(layout().sky))
+  }
+})
+test('Sloppy Puppy Slugs ships as a 4:1 panorama with the expected horizon scale', () => {
+  const image = readFileSync(new URL('../src/assets/sloppy-puppy-slugs.webp', import.meta.url))
+  assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8 ')
+  assert.equal(image.readUInt16LE(26) & 0x3fff, 4096)
+  assert.equal(image.readUInt16LE(28) & 0x3fff, 1024)
+})
+
 test('all sky choices round-trip without affecting printed parts', () => {
   const park = starter()
   const plan = (sky: typeof park.sky) =>
@@ -73,15 +103,13 @@ test('the sky stays on the park axes as the eye orbits, zooms and flies', () => 
 })
 
 test('ground transitions start below the lowest scenery on each panorama', () => {
-  // Includes the last foam line, fence, cacti, clouds and skyline windows.
+  // Includes the last foam line, fence, cacti, clouds and dream landmarks.
   const bottom = {
     Boardwalk: 740,
     Schoolyard: 684,
     'Red Rock': 696,
     'Air Temple': 746,
-    Sunset: 846,
-    Midnight: 846,
-    Daybreak: 846,
+    'Sloppy Puppy Slugs': 770,
   }
   for (const key of Object.keys(groundRows) as (keyof typeof groundRows)[]) {
     const [start, end] = groundRows[key]

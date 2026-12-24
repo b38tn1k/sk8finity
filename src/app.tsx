@@ -15,9 +15,7 @@ import {
   Orbit,
   Scan,
   Grid3X3,
-  Sunset,
-  Sun,
-  Moon,
+  PawPrint,
   Box,
   RotateCw,
   Copy,
@@ -108,9 +106,7 @@ const skyIcons = {
   'Red Rock': Mountain,
   'Area 51': Radiation,
   'Air Temple': Wind,
-  Sunset,
-  Midnight: Moon,
-  Daybreak: Sun,
+  'Sloppy Puppy Slugs': PawPrint,
 }
 const tools = [
   ['orbit', 'Orbit', Orbit],
@@ -586,6 +582,7 @@ function App() {
                     return (
                       <button
                         key={s}
+                        title={s === 'Sloppy Puppy Slugs' ? 'AI art rendered with DeepDream' : undefined}
                         aria-pressed={s === park.sky}
                         onClick={() => {
                           if (s !== park.sky) commit({ ...park, sky: s })
@@ -936,14 +933,25 @@ function App() {
                 Gridfinity
               </a>{' '}
               skatepark builder. Vibe coded.{' '}
-              <a
-                href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="See how Air Temple is drawn in code"
-              >
-                Procedural worlds
-              </a>
+              {park.sky === 'Sloppy Puppy Slugs' ? (
+                <a
+                  href="https://github.com/b38tn1k/sk8finity#sloppy-puppy-slugs"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="How DeepDream turned a 360° photograph into Sloppy Puppy Slugs"
+                >
+                  DeepDream AI art
+                </a>
+              ) : (
+                <a
+                  href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="See how Air Temple is drawn in code"
+                >
+                  Procedural worlds
+                </a>
+              )}
               . Original music. Open source.
             </span>
             <span className="credit-author">

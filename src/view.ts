@@ -170,7 +170,9 @@ export class View {
     }
     if (resize || a?.sky !== b.sky || !this.environment) {
       if (this.environment) dispose(this.environment.root)
-      this.environment = spot(b)
+      this.environment = spot(b, () => {
+        this.dirty = true
+      })
       this.scene.add(this.environment.root)
       const lights = this.environment.lights
       this.lights.fill.color.set(lights.fill)

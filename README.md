@@ -4,7 +4,7 @@ A vibe-coded Gridfinity skatepark builder for fingerboards. Design a park, fly t
 
 [Open the editor](https://www.sk8finity.com/) · [Download the source ZIP](https://github.com/b38tn1k/sk8finity/archive/refs/heads/main.zip)
 
-[Zack Freedman](https://zackfreedman.com/) created [Gridfinity](https://www.youtube.com/watch?v=ra_9zU-mnl8). The app runs in the browser. The generated sky, fonts, textures and geometry kernel ship with the build.
+[Zack Freedman](https://zackfreedman.com/) created [Gridfinity](https://www.youtube.com/watch?v=ra_9zU-mnl8). The app runs in the browser. The skies, fonts, textures and geometry kernel ship with the build.
 
 ## Run locally
 
@@ -48,7 +48,7 @@ The optional Vercel function `api/radio.mjs` reads only that folder and keeps st
 - **Presets** has 11 layouts. **Area 51** packs a 98 mm deep double bowl into the lab on a 30 × 20 grid. Four Outer corners wrap around offset decks for an S-turn between the two pockets. **One with everything** uses all 14 piece types on a 22 × 15 board at Air Temple. Wrecking Yard includes Punji Sticks and Broken Pavement. Undo restores the previous park after creating, opening or loading a layout.
 - **Save** (Ctrl/Cmd+S) downloads a `.sk8.json` file. **Open** (Ctrl/Cmd+O) restores a project, including the `park.sk8.json` inside a print kit. The editor also saves a working copy in this browser. Files stay on your device.
 - Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use **Bowl corner** for an inside bend and **Outer corner** to swing around the outside of a raised deck. Match length, height and coping to the straight quarter pipes on either side. The two low edges of an Outer corner meet the flat floor.
-- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The scene menu opens on Warehouse by default. Skate inside the Area 51 lab or head above the clouds at Air Temple. Other options include Schoolyard, Boardwalk, Red Rock and the Sunset, Midnight and Daybreak rooftops. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
+- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The scene menu opens on Warehouse by default. Skate inside the Area 51 lab or head above the clouds at Air Temple. Pick Schoolyard, Boardwalk, Red Rock or [Sloppy Puppy Slugs](#sloppy-puppy-slugs) for a different view. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
 - Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Orbit and Fly stay above the deck and surrounding ground. The free camera can still pass through ramps and props.
 - F frames the park. R rotates. D starts a copy. Arrow keys nudge. Delete removes the selection. G toggles the grid. Escape cancels placement. Use Ctrl/Cmd+Z to undo and Shift+Ctrl/Cmd+Z to redo.
 
@@ -86,4 +86,10 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `build-plan.ts` compares parts and reads older kits. `print.worker.ts` runs `kit.ts` generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
 
-The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. All scene art is procedural.
+The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. Six worlds are drawn in code. The seventh is a pre-rendered panorama.
+
+### Sloppy Puppy Slugs
+
+The dogs and castles started as a photograph of a field. We used [DeepDream](https://research.google/blog/inceptionism-going-deeper-into-neural-networks/) to amplify the shapes that [GoogLeNet](https://docs.pytorch.org/vision/stable/models/googlenet.html) recognises in the clouds and grass. Repeated passes brought out the dogs, slugs and turrets at different scales. The original 360° photo is [Cloud Layers by Greg Zaal](https://polyhaven.com/a/cloud_layers), released under [CC0](https://polyhaven.com/license).
+
+The editor loads the [finished panorama](src/assets/sloppy-puppy-slugs.webp) only when you select the scene. The neural network runs offline during production of the artwork. No park data goes to an AI service.

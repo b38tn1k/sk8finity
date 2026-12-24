@@ -330,7 +330,7 @@ header {
   top: 45px;
   right: 0;
   display: grid;
-  width: 170px;
+  width: 224px;
   gap: 2px;
   padding: 6px;
   background: #191924;
@@ -1269,7 +1269,6 @@ footer {
   }
 }
 .skymenu {
-  width: 186px;
   max-height: calc(100dvh - 325px);
   overflow: auto;
   scrollbar-width: thin;
@@ -1310,7 +1309,7 @@ footer {
 }
 @media (max-height: 580px) {
   .skymenu {
-    width: min(330px, 90vw);
+    width: min(440px, 90vw);
     grid-template-columns: 1fr 1fr;
     max-height: max(110px, calc(100dvh - 245px));
     right: -55px;
@@ -1320,6 +1319,8 @@ footer {
   }
   .skymenu button {
     padding: 6px;
+    white-space: normal;
+    text-align: left;
   }
   .credits {
     padding: 2px 0;

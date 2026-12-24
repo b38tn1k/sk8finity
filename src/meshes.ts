@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { pavement, punji, studProfile } from './hazards'
 import { copingSection, railSections } from './sections'
-import { checkers, concrete, decal, texture, canvas, wire } from './art'
+import { checkers, concrete, decal, texture, canvas } from './art'
 import {
   create,
   dims,
@@ -22,9 +22,8 @@ const rock = concrete(),
   check = checkers(),
   arrow = decal('arrows'),
   logo = decal('logo'),
-  danger = decal('warning'),
-  fence = wire()
-const resources = new Set([rock, check, arrow, logo, danger, fence])
+  danger = decal('warning')
+const resources = new Set([rock, check, arrow, logo, danger])
 const ink = '#222033'
 export function dispose(g: Obj) {
   g.traverse((o) => {
@@ -499,55 +498,6 @@ export function ground(park: Park, grid: boolean) {
   }
   for (const x of [-w / 2 - 3, w / 2 + 3])
     sticker(g, check, x, 0, 0, d, 6, d / 12).rotation.z = Math.PI / 2
-  return g
-}
-export function roof(park: Park) {
-  const g = new T.Group(),
-    w = park.cols * 21 + 80,
-    d = park.rows * 21 + 77
-  box(g, -w, -d, -82, w * 2, d * 2, 65, '#252038', '#77738a')
-  for (const y of [-d, d]) box(g, -w, y - 4, -22, 2 * w, 8, 9, '#332941')
-  for (const x of [-w, w]) box(g, x - 4, -d, -22, 8, 2 * d, 9, '#332941')
-  const rail = (length: number) => {
-    const z = 50,
-      obj = new T.Group(),
-      n = Math.ceil(length / 97)
-    for (let i = 0; i <= n; i++) box(obj, (i * length) / n - 1.3, -1.3, -18, 2.6, 2.6, z + 20, '#322945')
-    for (const h of [-12, z]) box(obj, 0, -1, h, length, 2, 2, '#373045')
-    const panel = sticker(obj, fence, length / 2, 0, (z - 12) / 2, length, z + 12, length / 15, true)
-    const uv = panel.geometry.getAttribute('uv')
-    for (let i = 0; i < 4; i++) uv.setY(i, uv.getY(i) * 4.2)
-    Object.assign(panel.material, { opacity: 0.68, alphaTest: 0.08 })
-    g.add(obj)
-    return obj
-  }
-  rail(2 * w).position.set(-w, d, 0)
-  for (const x of [-w, w]) {
-    const side = rail(d * 1.62)
-    side.rotation.z = Math.PI / 2
-    side.position.set(x, -0.62 * d, 0)
-  }
-  // Twin floodlights, placards and sagging power lines silhouette the skyline.
-  for (const x of [-w + 32, w - 32]) {
-    box(g, x - 2, d - 4, -18, 4, 4, 153, ink)
-    box(g, x - 17, d - 6, 116, 34, 6, 20, ink)
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 2; j++) {
-        const light = box(g, x - 15 + i * 8, d - 7, 118 + j * 9, 6, 2, 6, '#fff4b0')
-        ;(light.material as T.MeshStandardMaterial).emissive.set('#fffac7')
-      }
-  }
-  for (const height of [94, 101]) {
-    const path = new T.CatmullRomCurve3([
-      new T.Vector3(-w + 32, d + 4, height),
-      new T.Vector3(0, d + 4, height * 0.53),
-      new T.Vector3(w - 32, d + 4, height),
-    ])
-    const cable = add(g, new T.TubeGeometry(path, 32, 0.65, 4), paint(ink))
-    cable.castShadow = false
-  }
-  sticker(g, logo, -w * 0.46, d - 3, 20, Math.min(151, w * 0.7), 36, 1, true)
-  sticker(g, check, w * 0.45, d - 3, 14, Math.min(128, w * 0.62), 18, 7, true)
   return g
 }
 export function lighting(scene: T.Scene) {

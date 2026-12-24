@@ -21,7 +21,6 @@ export const names = {
 }
 export type Kind = keyof typeof names
 export const kinds = Object.keys(names) as Kind[]
-export const rooftops = ['Sunset', 'Midnight', 'Daybreak'] as const
 export const skies = [
   'Warehouse',
   'Schoolyard',
@@ -29,9 +28,16 @@ export const skies = [
   'Red Rock',
   'Area 51',
   'Air Temple',
-  ...rooftops,
+  'Sloppy Puppy Slugs',
 ] as const
 export type Sky = (typeof skies)[number]
+// Old autosaves, project files and print kits still use these scene IDs.
+const retiredSkies = new Map<string, Sky>([
+  ['Roswell', 'Area 51'],
+  ['Sunset', 'Boardwalk'],
+  ['Midnight', 'Warehouse'],
+  ['Daybreak', 'Schoolyard'],
+])
 export type Piece = {
   id: string
   kind: Kind
@@ -158,7 +164,7 @@ export function bowl(type: 0 | 1 | 2): Park {
   return {
     version: 1,
     name: ['Round Pool', 'Capsule Bowl', 'Deep End'][type],
-    sky: 'Sunset',
+    sky: 'Boardwalk',
     cols: n,
     rows: m,
     pieces,
@@ -168,13 +174,12 @@ export function mini(): Park {
   return {
     version: 1,
     name: 'Mini Ramp',
-    sky: 'Daybreak',
+    sky: 'Schoolyard',
     cols: 12,
     rows: 4,
     pieces: [create('quarter'), create('quarter', 8, 0, 2)],
   }
 }
-export const rooftop = (): Park => ({ ...starter(), name: 'Rooftop Run', sky: 'Sunset' })
 
 // Presets get fresh IDs on every load. Match the actual design when
 // migrating its default scene so edits and existing IDs survive the upgrade.
@@ -194,9 +199,10 @@ function matchesLayout(park: Park, preset: Park) {
 // the untouched demo on first visit, never a park loaded from a project file.
 export function restorePark(value: unknown): Park {
   const park = parsePark(value)
-  if ((value as { editorRevision?: number }).editorRevision || park.name !== 'Rooftop Run') return park
-  const old = rooftop()
-  return park.sky === old.sky && matchesLayout(park, old) ? starter() : park
+  const saved = value as { editorRevision?: number; sky: string }
+  if (saved.editorRevision || saved.sky !== 'Sunset' || park.name !== 'Rooftop Run') return park
+  const demo = starter()
+  return matchesLayout(park, { ...demo, name: 'Rooftop Run' }) ? demo : park
 }
 export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
 export function wreckingYard(): Park {
@@ -303,7 +309,6 @@ export const presets = [
   ['One with everything', everything],
   ['Area 51', area51],
   ['Wrecking Yard', wreckingYard],
-  ['Rooftop Run', rooftop],
   ['Mini Ramp', mini],
   ['Round Pool', () => bowl(0)],
   ['Capsule Bowl', () => bowl(1)],
@@ -370,15 +375,14 @@ export function feature(p: Piece) {
   return { x: 8, y: (w - width) / 2, l: l - 16, w: width, h: p.height }
 }
 export function parsePark(raw: unknown): Park {
-  const p = raw as Omit<Park, 'sky'> & { sky: Sky | 'Roswell' }
-  // Retired scene IDs still occur in autosaves, projects and exported kits.
-  const sky = p?.sky === 'Roswell' ? 'Area 51' : p?.sky
+  const p = raw as Omit<Park, 'sky'> & { sky: string }
+  const sky = retiredSkies.get(p?.sky) ?? skies.find((name) => name === p?.sky)
   const int = (x: number, a: number, b: number) => Number.isInteger(x) && x >= a && x <= b
   if (
     !p ||
     p.version !== 1 ||
     typeof p.name !== 'string' ||
-    !skies.includes(sky) ||
+    !sky ||
     !Array.isArray(p.pieces) ||
     !int(p.cols, 4, 32) ||
     !int(p.rows, 4, 32) ||

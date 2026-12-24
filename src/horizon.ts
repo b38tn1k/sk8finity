@@ -8,9 +8,7 @@ export const groundRows: Record<Exclude<Sky, 'Warehouse' | 'Area 51'>, [number, 
   Schoolyard: [694, 770],
   'Red Rock': [706, 786],
   'Air Temple': [758, 866],
-  Sunset: [854, 926],
-  Daybreak: [854, 926],
-  Midnight: [854, 926],
+  'Sloppy Puppy Slugs': [778, 900],
 }
 
 export const floorZ = -18
@@ -39,7 +37,13 @@ export const panoramaProjection = `
                 1. - ${horizonRow}. / 1024. + asin(clamp(d.z, -1., 1.)) * ${pixelsPerRadian} / 1024.);
   }
   vec3 scenery(vec2 uv) {
-    return texture2D(pano, vec2(uv.x, clamp(uv.y, .001, .999))).rgb;
+    uv.y = clamp(uv.y, .001, .999);
+    // Longitude jumps from 1 to 0 at the join. Measure the short way
+    // around or the GPU selects the blurriest mip along that meridian.
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    dx.x -= round(dx.x);
+    dy.x -= round(dy.x);
+    return textureGrad(pano, uv, dx, dy).rgb;
   }
 `
 
