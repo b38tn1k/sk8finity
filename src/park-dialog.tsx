@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { ArrowDownRight, ArrowRight, Check, Grid2X2, MousePointer2, Plus } from 'lucide-react'
+import { stairRail } from './handrail'
 import { Dialog } from './dialogs'
 import {
   clamp,
@@ -81,6 +82,9 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
               opacity=".75"
             />
           ))}
+          {p.handrail && (
+            <path strokeWidth=".19" d={`M.31 ${stairRail(p).center / PITCH} H${l - 0.12}`} />
+          )}
         </>
       )}
     </g>

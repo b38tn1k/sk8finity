@@ -10,6 +10,12 @@ import { fits } from './printers'
 
 export type PrintJob = { park: Park; options: PlanOptions; previous?: Previous; test?: boolean }
 
+const handrailNotes = [
+  'Print the stairs feet down and the handrail flat on its side as supplied. Use 100% scale and no supports.',
+  'Remove any brim from the tabs. Line up the high and low posts with the two sockets, then press them down together until the shoulders seat.',
+  'The sockets include 0.2 mm clearance per side for the 4 × 6 mm tabs. If tight, lightly file the tabs before trying again.',
+].join('\n')
+
 function fitKit(api: ManifoldToplevel, clearance: number) {
   const tile = create('flat', 0, 0, 0, { length: 1, width: 1 })
   const name = 'sk8finity-fit-' + clearance.toFixed(2) + 'mm'
@@ -56,9 +62,14 @@ export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text:
   const files: Record<string, Uint8Array> = {}
   for (const [i, p] of needed.entries()) {
     progress(i + 1 + ' / ' + needed.length + ' · ' + p.name)
-    const stl = generate(api, p.piece, p.plate, clearance)
-    if (options.selected) return { data: stl, name: p.name + '.stl' }
+    const stl = generate(api, p.piece, p.plate, clearance, p.accessory)
+    if (options.selected && needed.length === 1) return { data: stl, name: p.name + '.stl' }
     files[stlName(p)] = stl
+  }
+  if (options.selected) {
+    // A selected pair must not replace the user's last full-kit inventory.
+    files['README.txt'] = strToU8(handrailNotes)
+    return { data: zipSync(files), name: needed[0].name + '-with-handrail.zip' }
   }
   if (options.threeMF) {
     const models = needed.map((p) => files[stlName(p)])
@@ -84,6 +95,8 @@ export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text:
       'Print ' + quantity(needed) + ' · Reuse ' + quantity(reused) + ' · Spare ' + quantity(spare),
       'Foot clearance ' + clearance.toFixed(2) + ' mm per side. STL units are millimetres.',
       'Match the numbers on assembly.svg to map_id in print-list.csv. Each unique STL includes the quantity in its filename.',
+      [...needed, ...reused].some((p) => p.accessory) &&
+        'Paired map IDs and colours show the stairs on the left and the handrail on the right.\n' + handrailNotes,
       previous &&
         'Grey pieces are already in your previous build. See reuse-list.csv for their new positions.',
       previous && !needed.length && 'No new parts to print. Use the updated layout to rearrange your pieces.',

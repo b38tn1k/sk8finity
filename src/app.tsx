@@ -794,13 +794,24 @@ function App() {
                 </div>
               )}
               {p.kind === 'stairs' && (
-                <Step
-                  label="Steps"
-                  min={2}
-                  max={8}
-                  value={p.steps}
-                  change={(steps) => edit({ steps })}
-                />
+                <>
+                  <Step
+                    label="Steps"
+                    min={2}
+                    max={8}
+                    value={p.steps}
+                    change={(steps) => edit({ steps })}
+                  />
+                  <label className="switch">
+                    Push-in handrail
+                    <input
+                      type="checkbox"
+                      checked={!!p.handrail}
+                      onChange={() => edit({ handrail: !p.handrail })}
+                    />
+                  </label>
+                  {p.handrail && <div className="subline">2 STLs · Print the rail flat</div>}
+                </>
               )}
               {hasCoping(p.kind) && (
                 <label className="switch">

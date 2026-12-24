@@ -5,7 +5,7 @@ import Module from 'manifold-3d'
 import { blank, create, mini, type Piece } from '../src/model'
 import { buildPlan, quantity, readPrevious } from '../src/build-plan'
 import { makeKit } from '../src/kit'
-import { printPlan, stlName } from '../src/print-plan'
+import { assembly, printPlan, stlName } from '../src/print-plan'
 import { defaults, fits, valid } from '../src/printers'
 import { generate } from '../src/solid'
 
@@ -161,4 +161,67 @@ test('older kits with both orientations of a panel count all copies', async () =
   assert.equal(quantity(next.reused), 2)
   assert.equal(quantity(next.needed), 0)
   assert.equal(quantity(next.spare), 0)
+})
+
+test('selected stairs export a flat push-in handrail and socketed stairs together', async () => {
+  const stairs = create('stairs', 0, 0, 0, { handrail: true })
+  const layout = park(stairs)
+  const job = { park: layout, options: { ...options, selected: stairs.id, threeMF: true } }
+  const pair = makeKit(api, job)
+  assert.match(pair.name, /with-handrail\.zip$/)
+  assert.ok(!('manifest' in pair))
+  const files = unzipSync(pair.data)
+  assert.equal(Object.keys(files).filter((n) => n.endsWith('.stl')).length, 2)
+  assert.deepEqual(files['stairs-4x4-56mm-4steps-sockets-qty1.stl'], generate(api, stairs))
+  assert.deepEqual(
+    files['handrail-4u-56mm-4steps-qty1.stl'],
+    generate(api, stairs, false, undefined, 'handrail'),
+  )
+  assert.match(strFromU8(files['README.txt']), /handrail flat/)
+  const plain = { ...stairs, handrail: false }
+  const single = makeKit(api, { ...job, park: park(plain) })
+  assert.equal(single.name, 'stairs-4x4-56mm-4steps.stl')
+  assert.deepEqual(single.data, generate(api, plain))
+  assert.deepEqual(await readPrevious(new File([JSON.stringify(layout)], 'park.json')), layout)
+  for (const invalid of [{ ...stairs, handrail: 'true' }, create('bank', 0, 0, 0, { handrail: true })])
+    await assert.rejects(
+      readPrevious(new File([JSON.stringify({ ...layout, pieces: [invalid] })], 'bad.json')),
+    )
+})
+
+test('rail quantities, bed placement and paired map IDs survive incremental exports', async () => {
+  const a = create('stairs', 0, 0, 0, { handrail: true })
+  const b = create('stairs', 4, 0, 1, { handrail: true, width: 2 })
+  const plain = create('stairs', 6)
+  const full = park(a, b, plain)
+  const kit = makeKit(api, { park: full, options: { ...options, threeMF: true } })
+  const files = unzipSync(kit.data)
+  assert.ok(files['stairs-4x4-56mm-4steps-qty1.stl'])
+  assert.ok(files['stairs-4x4-56mm-4steps-sockets-qty1.stl'])
+  assert.ok(files['stairs-4x2-56mm-4steps-sockets-qty1.stl'])
+  assert.ok(files['handrail-4u-56mm-4steps-qty2.stl'])
+  assert.match(strFromU8(files['print-list.csv']), /handrail-.*?,2,0 0 0 \| 4 0 90/)
+  const map = strFromU8(files['assembly.svg'])
+  assert.match(map, />1\+2</)
+  assert.match(map, />3\+2</)
+  assert.equal(map.match(/<text x=/g)?.length, 3)
+  const beds = Object.keys(files).filter((name) => name.endsWith('.3mf'))
+  const models = beds.map((name) => strFromU8(unzipSync(files[name])['3D/3dmodel.model']))
+  assert.equal(models.join('').match(/<item /g)?.length, 5)
+  const previous = await readPrevious(asZip(kit.data))
+  assert.equal(buildPlan(full, options, previous).needed.length, 0)
+  const next = buildPlan(full, { ...options, clearance: fits.Loose }, previous)
+  assert.deepEqual(
+    next.reused.map((p) => [p.accessory, p.count]),
+    [['handrail', 2]],
+  )
+  const updatedMap = assembly(full, [...next.needed, ...next.reused], next.needed.length)
+  assert.equal(updatedMap.match(/fill="#d4d4db"/g)?.length, 2)
+  assert.match(updatedMap, />1\+4</)
+  assert.match(updatedMap, />2\+4</)
+  const upgrade = buildPlan(park(a), options, park({ ...a, handrail: false }))
+  assert.equal(upgrade.needed.length, 2)
+  assert.equal(upgrade.reused.length, 0)
+  const extra = buildPlan(park(a, b), options, park(a))
+  assert.equal(extra.needed.find((p) => p.accessory)?.count, 1)
 })

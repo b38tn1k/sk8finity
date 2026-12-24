@@ -5,14 +5,15 @@ import { create, dims, profile, isCorner, kinds, limit, minLength, type Piece } 
 import { generate } from '../src/solid'
 import { clearances } from '../src/printers'
 import { railSections } from '../src/sections'
+import { stairRail } from '../src/handrail'
 
 const m = await Module()
 m.setup()
 
 // Test the bytes a slicer receives, independently of the CSG kernel. Every
 // undirected edge must have exactly two opposing uses in the final STL.
-function inspect(piece: Piece, plate = false, clearance?: number) {
-  const buf = generate(m, piece, plate, clearance),
+function inspect(piece: Piece, plate = false, clearance?: number, accessory?: 'handrail') {
+  const buf = generate(m, piece, plate, clearance, accessory),
     view = new DataView(buf.buffer)
   const triangles = view.getUint32(80, true)
   assert.equal(buf.length, 84 + triangles * 50)
@@ -66,11 +67,65 @@ function inspect(piece: Piece, plate = false, clearance?: number) {
   assert.ok(volume > 0)
   for (const n of edges.values()) assert.equal(n, 0)
   assert.deepEqual(low, [0, 0, 0])
-  const expected = plate
-    ? [piece.length * 42, piece.width * 42, 4.85]
-    : [...dims(piece), 9 + piece.height + (piece.coping ? 3 : 0)]
+  const expected = accessory
+    ? stairRail(piece).size
+    : plate
+      ? [piece.length * 42, piece.width * 42, 4.85]
+      : [...dims(piece), 9 + piece.height + (piece.coping ? 3 : 0)]
   high.forEach((n, i) => assert.ok(Math.abs(n - expected[i]) < 0.002, n + ' vs ' + expected[i]))
+  const vertices = piece.handrail ? Array.from(ids.keys(), (s) => s.split('/').map(Number)) : []
+  return { volume: volume / 6, vertices }
 }
+
+test('stair sockets are blind and both parts are watertight in their print orientations', () => {
+  for (const [length, width, steps, height] of [
+    [4, 4, 4, 56],
+    [2, 1, 8, 7],
+    [2, 2, 8, 56],
+    [5, 2, 3, 140],
+    [10, 3, 2, 168],
+  ]) {
+    const p = create('stairs', 0, 0, 0, { length, width, steps, height, handrail: true })
+    const plain = inspect({ ...p, handrail: false }, false, 0.45)
+    const body = inspect(p, false, 0.45)
+    const rail = inspect(p, false, undefined, 'handrail')
+    const { sockets, outline } = stairRail(p)
+    // Volume loss detects a pocket breaking into the underside or a riser.
+    assert.ok(Math.abs(plain.volume - body.volume - 2 * 4.4 * 6.4 * 4.9) < 0.05)
+    for (const { x, y, z } of sockets) {
+      for (const dx of [-2.2, 2.2])
+        for (const dy of [-3.2, 3.2])
+          assert.ok(
+            body.vertices.some(([a, b, c]) => Math.hypot(a - x - dx, b - y - dy, c - (9 + z - 4.9)) < 0.001),
+          )
+      for (const dx of [-2, 2])
+        assert.ok(rail.vertices.some(([a, b]) => Math.hypot(a + outline[0][0] - x - dx, b - 4.5 - z) < 0.001))
+    }
+    assert.ok(rail.vertices.every(([, , z]) => z === 0 || z === 6))
+  }
+})
+
+test('handrails clear every stair profile, including short runs with eight steps', () => {
+  for (let length = 2; length <= 10; length++) {
+    for (let steps = 2; steps <= 8; steps++) {
+      for (let height = 7; height <= limit(create('stairs', 0, 0, 0, { length })); height += 7) {
+        const p = create('stairs', 0, 0, 0, { length, steps, height, handrail: true })
+        const { outline, sockets } = stairRail(p)
+        const section = profile(p)
+        const [l] = dims(p)
+        assert.ok(sockets[0].x + 3.2 < section[1][0])
+        assert.ok(sockets[1].x - 3.2 > section.at(-2)![0])
+        assert.ok(sockets[1].x + 3.2 < l)
+        for (const [x, z] of outline) {
+          assert.ok(x >= 0 && x <= l)
+          const surface = section.find(([end]) => end >= x)![1]
+          if (z < surface - 1e-6)
+            assert.ok(sockets.some((s) => Math.abs(x - s.x) <= 2.001 && z >= s.z - 4.501))
+        }
+      }
+    }
+  }
+})
 test('all fits change only the feet and retain closed, support-free solids', () => {
   const tile = create('flat', 0, 0, 0, { length: 1, width: 1 })
   const socket = generate(m, tile, true)
@@ -106,8 +161,9 @@ for (const kind of kinds)
     inspect(tiny)
     inspect({ ...p, height: limit(p), steps: 7 })
   })
-test('open-bottom panel exports closed walls', () =>
-  inspect(create('flat', 0, 0, 0, { length: 5, width: 4 }), true))
+test('open-bottom panel exports closed walls', () => {
+  inspect(create('flat', 0, 0, 0, { length: 5, width: 4 }), true)
+})
 test('corner and straight have identical seam profiles', () => {
   for (let length = 2; length <= 10; length++)
     for (const height of [14, 42, 56]) {

@@ -1,4 +1,5 @@
 import type { ManifoldToplevel, Manifold, Vec2, Vec3 } from 'manifold-3d'
+import { stairRail } from './handrail'
 import { pavement, punji, studProfile } from './hazards'
 import { fits } from './printers'
 import { copingSection, railSections } from './sections'
@@ -7,7 +8,13 @@ import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, type Piece, type Point
 // Loft rounded squares with corresponding arc vertices to keep both 45° bevels
 // planar, including in the corners. Dimensions use the Gridfinity v5 reference.
 type Level = [number, number, number] // Z, overall width, corner radius
-export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clearance = fits.Standard) {
+export function generate(
+  kernel: ManifoldToplevel,
+  p: Piece,
+  plate = false,
+  clearance = fits.Standard,
+  accessory?: 'handrail',
+) {
   const { Manifold: M } = kernel
   const owned: Manifold[] = []
   const keep = (m: Manifold) => {
@@ -153,7 +160,18 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clea
       const fin = keep(M.extrude([outline], run))
       parts.push(move(keep(fin.rotate(90, 0, 90)), start, center, FLOOR))
     }
-    return keep(M.union(parts))
+    let body = keep(M.union(parts))
+    if (p.handrail) {
+      for (const { x, y, z, length, width, depth } of stairRail(p).sockets) {
+        const cut = box(x - length / 2, y - width / 2, FLOOR + z - depth, length, width, depth + 0.1)
+        body = keep(body.subtract(cut))
+      }
+    }
+    return body
+  }
+  function makeHandrail() {
+    const { flat, size } = stairRail(p)
+    return keep(M.extrude([flat], size[2]))
   }
   function makePlate() {
     // Open-bottom skeleton. A small flat at the rim avoids a zero-width web.
@@ -168,7 +186,7 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clea
     return keep(box(0, 0, 0, p.length * 42, p.width * 42, 4.85).subtract(cells(socket, 0)))
   }
   try {
-    const solid = plate ? makePlate() : makePiece()
+    const solid = accessory ? makeHandrail() : plate ? makePlate() : makePiece()
     const error = solid.status()
     if (error !== 'NoError' || solid.isEmpty() || solid.volume() <= 0)
       throw Error('Geometry error: ' + error)
@@ -176,7 +194,7 @@ export function generate(kernel: ManifoldToplevel, p: Piece, plate = false, clea
     const buf = new ArrayBuffer(84 + (triVerts.length / 3) * 50),
       dv = new DataView(buf)
     new Uint8Array(buf).set(
-      new TextEncoder().encode('sk8finity | millimetres | ' + (plate ? 'baseplate' : p.kind)),
+      new TextEncoder().encode('sk8finity | millimetres | ' + (accessory ?? (plate ? 'baseplate' : p.kind))),
     )
     dv.setUint32(80, triVerts.length / 3, true)
     let at = 84

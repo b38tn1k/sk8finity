@@ -1,6 +1,14 @@
 import { create, span, isCorner, PITCH, GAP, type Park, type Piece } from './model'
 import { fits } from './printers'
-export type Part = { name: string; piece: Piece; plate: boolean; count: number; locations: number[][] }
+import { stairRail } from './handrail'
+export type Part = {
+  name: string
+  piece: Piece
+  plate: boolean
+  accessory?: 'handrail'
+  count: number
+  locations: number[][]
+}
 export type PlanOptions = {
   bed: number
   depth?: number
@@ -26,6 +34,7 @@ export const partName = (p: Piece, plate: boolean, clearance = fits.Standard) =>
     p.length + 'x' + p.width,
     p.height ? p.height + 'mm' : '',
     p.kind === 'stairs' ? p.steps + 'steps' : '',
+    p.handrail ? 'sockets' : '',
     p.coping ? 'coping' : '',
     !plate && clearance !== fits.Standard ? 'fit' + clearance.toFixed(2) : '',
   ]
@@ -73,12 +82,23 @@ function crossingCost({ pieces, cols, rows }: Park, panels: Piece[]) {
 
 export function printPlan(park: Park, opts: PlanOptions) {
   const parts: Part[] = []
-  const add = (p: Piece, plate = false) => {
-    const name = partName(p, plate, opts.clearance)
-    const part = parts.find((t) => t.name === name) ?? { piece: p, name, plate, count: 0, locations: [] }
+  const add = (p: Piece, plate = false, accessory?: 'handrail') => {
+    // A rail can be shared between stairs of different widths and foot fits.
+    const name = accessory
+      ? `handrail-${p.length}u-${p.height}mm-${p.steps}steps`
+      : partName(p, plate, opts.clearance)
+    const part = parts.find((t) => t.name === name) ?? {
+      piece: p,
+      name,
+      plate,
+      accessory,
+      count: 0,
+      locations: [],
+    }
     if (!part.count) parts.push(part)
     part.count++
     part.locations.push([p.x, p.y, p.turn * 90])
+    if (p.handrail && !accessory && !plate) add(p, false, 'handrail')
   }
   if (opts.selected) {
     const selected = park.pieces.find((p) => p.id === opts.selected)
@@ -166,7 +186,8 @@ export function printPlan(park: Park, opts: PlanOptions) {
 export function capacity(opts: Pick<PlanOptions, 'bed' | 'depth' | 'limit'>, cap = opts.limit ?? 10) {
   return [opts.bed, opts.depth ?? opts.bed].map((n) => Math.max(1, Math.min(10, cap, Math.floor(n / PITCH))))
 }
-export function footprint({ piece: p, plate }: Part) {
+export function footprint({ piece: p, plate, accessory }: Part) {
+  if (accessory) return stairRail(p).size.slice(0, 2)
   return [p.length, p.width].map((n) => n * PITCH - (plate ? 0 : GAP))
 }
 export function oversize(part: Part, bed: number, depth = bed) {
@@ -176,18 +197,36 @@ export function oversize(part: Part, bed: number, depth = bed) {
 export const stlName = (p: Part) => p.name + '-qty' + p.count + '.stl'
 
 export function assembly(park: Park, parts: Part[], newCount = parts.length) {
+  // A rail shares its stair's position. Show both map IDs in one cell even
+  // when a part moved between the print and reuse lists.
+  const railIds = new Map<string, number>()
+  parts.forEach((part, i) => {
+    if (part.accessory) for (const pos of part.locations) railIds.set(pos.join(), i + 1)
+  })
+  const color = (index: number) => (index < newCount ? `hsl(${(index * 137) % 360},65%,78%)` : '#d4d4db')
   const layers = parts.some((p) => p.plate) ? [false, true] : [false]
   const height = park.rows + 2
   const maps = layers.map((plate, i) => {
     const cells = parts
       .map((part, index) =>
-        part.plate !== plate
+        part.plate !== plate || part.accessory
           ? ''
           : part.locations
               .map(([x, y, angle]) => {
                 const [w, h] = span({ ...part.piece, turn: angle / 90 })
-                const color = index < newCount ? `hsl(${(index * 137) % 360},65%,78%)` : '#d4d4db'
-                return `<rect x="${x}" y="${park.rows - y - h}" width="${w}" height="${h}" fill="${color}" stroke="#18181e" stroke-width=".04"/><text x="${x + w / 2}" y="${park.rows - y - h / 2 + 0.15}" text-anchor="middle">${index + 1}</text>`
+                const rail = part.piece.handrail && railIds.get([x, y, angle].join())
+                const label = rail ? `${index + 1}+${rail}` : index + 1
+                const size = rail ? Math.min(0.42, (w * 1.28) / String(label).length) : 0.42
+                const top = park.rows - y - h
+                // The right half gets the rail's own bed colour or reuse grey.
+                const right = rail
+                  ? `<rect x="${x + w / 2}" y="${top + 0.02}" width="${w / 2 - 0.02}" height="${h - 0.04}" fill="${color(rail - 1)}"/>`
+                  : ''
+                return (
+                  `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${color(index)}" stroke="#18181e" stroke-width=".04"/>` +
+                  right +
+                  `<text x="${x + w / 2}" y="${top + h / 2 + size * 0.36}" font-size="${size}" text-anchor="middle">${label}</text>`
+                )
               })
               .join(''),
       )

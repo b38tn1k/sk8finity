@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stairRail } from './handrail'
 import { pavement, punji, studProfile } from './hazards'
 import { copingSection, railSections } from './sections'
 import { checkers, concrete, decal, texture, canvas } from './art'
@@ -287,6 +288,14 @@ export function pieceMesh(p: Piece) {
   if (top.xyz.length) top.build(g, paint(deck, rock))
   if (side.xyz.length) side.build(g, paint(accent))
   if (p.kind === 'punji') hazards(g, p, accent)
+  if (p.handrail) {
+    const { center, sockets, outline, size } = stairRail(p)
+    for (const { x, y, z, length, width } of sockets) {
+      box(g, x - length / 2, y - width / 2, z, length, width, 0.12, ink)
+    }
+    const rail = extrusion(outline, size[2]).rotateX(Math.PI / 2)
+    add(g, rail, paint('#ffac22'), 0, center + size[2] / 2, 0)
+  }
   if (['quarter', 'stairs', 'bank', 'platform'].includes(p.kind)) {
     const d = points[1][0]
     sticker(

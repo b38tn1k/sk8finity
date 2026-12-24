@@ -54,7 +54,9 @@ The optional Vercel function `api/radio.mjs` reads only that folder and keeps st
 
 ## Print
 
-Select a piece and use **Export STL → Selected piece** for a single binary STL. **Full park** downloads a ZIP with one STL per unique shape, a CSV counting the required copies and giving grid positions and rotations, an editable park file and notes. Rotation is counterclockwise from the part's exported orientation, around its centre, with coordinates measured from the lower-left of the board to the lower-left of the rotated footprint.
+Select a piece and use **Export STL → Selected piece** for a single binary STL. Stairs with **Push-in handrail** enabled download as a ZIP with two STLs and assembly instructions.
+
+**Full park** downloads a ZIP with one STL per unique shape, a CSV counting the required copies and giving grid positions and rotations, an editable park file and notes. Rotation is counterclockwise from the part's exported orientation, around its centre, with coordinates measured from the lower-left of the board to the lower-left of the rotated footprint.
 
 Choose a printer or enter a custom width and depth in millimetres. The edge allowance applies on all four sides. Use a smaller rectangle if your nozzle mode, clips, purge area or brim restrict the bed. Settings are remembered locally.
 
@@ -70,6 +72,8 @@ Use the numbers in the bed preview and `assembly.svg` with the CSV's `map_id`. F
 
 Flat fill and open Gridfinity baseplate panels are optional. They are divided into rectangles for the selected usable bed area. Individual obstacles stay intact. Reduce any oversized part or use a larger printer. Colours, scene props, stickers and the reference deck are visual aids. **Print as exported, feet down, with supports off.** Baseplates sit flat with the wide socket openings up. Preview the layers in your slicer before printing.
 
+For a **push-in handrail**, print the stairs feet down and the rail flat on its side as supplied. Remove any brim and press both tabs straight down together until the shoulders seat. Each socket includes 0.2 mm clearance per side, independent of the Gridfinity fit. On even-width stairs the rail sits 8 mm off centre to keep the lower socket over a solid foot. Longer rails have extra rests between the two posts. On the assembly map, paired numbers give the stair ID first and the handrail ID second.
+
 The grind rail prints in one piece. A continuous fin flares into the deck along its entire length and narrows below the rounded 8 mm crown for truck clearance. At the default 35 mm height the fin is 18 mm wide at the base and 5 mm at the neck. Quarter pipes and bowl corners share a 6 mm coping profile that slopes back into the transition. The feet flare into the deck above the socket. All these features are designed for support-free FDM printing.
 
 Punji Sticks uses staggered, flat-ended studs. Broken Pavement has a jagged gap between two raised slabs. Both print as single tiles, with adjustable height from 7 to 28 mm. The warning stripes and road markings are preview graphics.
@@ -80,7 +84,7 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 
 ## Source map
 
-- `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` supplies the rail and coping profiles to both the preview and the STL generator.
+- `src/model.ts` defines layouts, ramp profiles, collision checks and project validation. `src/sections.ts` and `src/handrail.ts` supply the grind rail, coping and push-in stair rail geometry to both the preview and the STL generator.
 - `src/park-dialog.tsx` and `src/park-setup.ts` provide the interactive board preview, sizing and starter layouts. `src/hazards.ts` shares the new obstacle geometry between Three.js and the print worker.
 - `src/view.ts`, `meshes.ts` and `art.ts` render low-poly geometry and handle camera controls with Three.js. `navigation.ts` bounds the camera. `spots.ts`, `surround.ts` and `warehouse.ts` build the environments.
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `build-plan.ts` compares parts and reads older kits. `print.worker.ts` runs `kit.ts` generation and ZIP compression off the UI thread.

@@ -17,7 +17,7 @@ import {
 import { names, type Park, type Piece } from './model'
 import { preferences, valid, storageKey, printers, fits, clearances } from './printers'
 import { pack } from './print-beds'
-import { capacity, oversize } from './print-plan'
+import { capacity, footprint, oversize } from './print-plan'
 import { buildPlan, lastKit, lastKitKey, quantity, readPrevious, type Previous } from './build-plan'
 export function save(name: string, data: BlobPart) {
   const url = URL.createObjectURL(
@@ -107,6 +107,7 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
     previous && 'parts' in previous ? (previous.options?.clearance ?? fits.Standard) : undefined
   const bases = parts.reduce((n, p) => n + (p.plate ? p.count : 0), 0)
   const flats = parts.reduce((n, p) => n + (!p.plate && p.piece.kind === 'flat' ? p.count : 0), 0)
+  const rails = quantity(parts.filter((p) => p.accessory))
   const [status, setStatus] = useState(''),
     [error, setError] = useState(''),
     [done, setDone] = useState(false)
@@ -404,7 +405,8 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
             </summary>
             {!single && (
               <p>
-                Baseplates {bases} · Flat covers {flats} · Obstacles {total - bases - flats}
+                Baseplates {bases} · Flat covers {flats} · Obstacles {total - bases - flats - rails}
+                {rails > 0 && ` · Handrails ${rails}`}
               </p>
             )}
             <div className="partlist">
@@ -412,10 +414,19 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
                 <div key={p.name}>
                   <span>
                     {!single && i + 1 + '. '}
-                    {p.plate ? 'Baseplate' : names[p.piece.kind]}{' '}
+                    {p.accessory
+                      ? 'Handrail'
+                      : p.plate
+                        ? 'Baseplate'
+                        : p.piece.handrail
+                          ? 'Stairs + sockets'
+                          : names[p.piece.kind]}{' '}
                     <small>
-                      {p.piece.length}×{p.piece.width}
-                      {p.piece.height ? ' · ' + p.piece.height + ' mm' : ''}
+                      {p.accessory
+                        ? footprint(p)
+                            .map((n) => n.toFixed(1))
+                            .join('×') + ' mm · flat'
+                        : `${p.piece.length}×${p.piece.width}${p.piece.height ? ' · ' + p.piece.height + ' mm' : ''}`}
                     </small>
                   </span>
                   {oversize(p, bed, depth) && <AlertTriangle size={15} className="warn" />}
@@ -472,8 +483,14 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
         )}
         {total > 0 ? (
           <p>
-            {single ? 'Binary STL in millimetres. ' : 'One STL per shape with quantities in the filenames. '}
-            Print feet down with supports off. Check layers in your slicer.
+            {single
+              ? rails
+                ? 'Two STLs in one ZIP. '
+                : 'Binary STL in millimetres. '
+              : 'One STL per shape with quantities in the filenames. '}
+            {rails
+              ? 'Print the handrail flat and the stairs feet down, with supports off. Press both tabs into the stair sockets.'
+              : 'Print feet down with supports off. Check layers in your slicer.'}
           </p>
         ) : (
           !previous && <p>Add a piece, fill empty cells or include baseplates to export a kit.</p>
@@ -501,7 +518,7 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
           ) : (
             <>
               <Download />
-              {single
+              {single && !rails
                 ? 'Download STL'
                 : previous
                   ? total

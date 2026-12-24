@@ -48,6 +48,7 @@ export type Piece = {
   width: number
   height: number
   steps: number
+  handrail?: boolean
   coping: boolean
   color: number
 }
@@ -413,6 +414,7 @@ export function parsePark(raw: unknown): Park {
       !int(q.color, 0, palette.length - 1) ||
       typeof q.coping !== 'boolean' ||
       (!hasCoping(q.kind) && q.coping) ||
+      (q.handrail !== undefined && (q.kind !== 'stairs' || typeof q.handrail !== 'boolean')) ||
       !int(q.steps, 2, 8) ||
       !int(q.height, q.kind === 'flat' ? 0 : 7, limit(q)) ||
       q.height % 7 !== 0 ||
@@ -421,7 +423,9 @@ export function parsePark(raw: unknown): Park {
     )
       throw Error('Invalid or overlapping park pieces')
     const { kind, id, x, y, turn, length, width, color, coping, steps, height } = q
-    park.pieces.push({ kind, id, x, y, turn, length, width, color, coping, steps, height })
+    const piece: Piece = { kind, id, x, y, turn, length, width, color, coping, steps, height }
+    if (q.handrail !== undefined) piece.handrail = q.handrail
+    park.pieces.push(piece)
   }
   if (p.sky === 'Roswell') {
     const preset = everything()
