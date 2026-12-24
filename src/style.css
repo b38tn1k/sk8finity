@@ -1245,7 +1245,22 @@ footer {
   font-weight: 500;
   margin-right: 2px;
 }
-@media (max-width: 1270px) {
+.intro a {
+  display: inline;
+}
+@media (max-width: 1560px) {
+  .tagline .intro {
+    display: block;
+    margin-bottom: 3px;
+    text-wrap: balance;
+  }
+  .intro + .credit-author {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+@media (max-width: 1040px) {
   .music-credit {
     display: block;
     border: 0;
@@ -1882,6 +1897,8 @@ dialog.wide-dialog {
 @media (max-height: 580px) and (min-width: 660px) {
   .credits .credit-author:not(.music-credit) {
     display: inline;
+  }
+  .credits .credit-author + .credit-author:not(.music-credit) {
     margin-left: 8px;
   }
 }

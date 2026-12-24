@@ -926,15 +926,26 @@ function App() {
         </div>
         <div className="credits">
           <div className="tagline">
-            A vibe-coded{' '}
-            <a
-              href="https://www.youtube.com/watch?v=ra_9zU-mnl8"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Gridfinity
-            </a>{' '}
-            skatepark builder
+            <span className="intro">
+              A{' '}
+              <a
+                href="https://www.youtube.com/watch?v=ra_9zU-mnl8"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Gridfinity
+              </a>{' '}
+              skatepark builder. Vibe coded.{' '}
+              <a
+                href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="See how Air Temple is drawn in code"
+              >
+                Procedural worlds
+              </a>
+              . Original music. Open source.
+            </span>
             <span className="credit-author">
               Gridfinity by{' '}
               <a href="https://zackfreedman.com/" target="_blank" rel="noopener noreferrer">
