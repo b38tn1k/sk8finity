@@ -11,6 +11,7 @@ import {
   span,
   kinds,
   everything,
+  area51,
 } from '../src/model'
 import { printPlan, oversize } from '../src/print-plan'
 test('all preset files round-trip and fit', () => {
@@ -69,6 +70,34 @@ test('rotations deduplicate but a selected export has only one part', () => {
   const one = printPlan(park, { ...opts, selected: park.pieces[1].id })
   assert.equal(one.length, 1)
   assert.equal(one[0].count, 1)
+})
+
+test('Area 51 has a single continuous bowl around four outer corners', () => {
+  const park = area51()
+  assert.equal(park.sky, 'Area 51')
+  assert.ok(presets.some(([name, make]) => name === 'Area 51' && make === area51))
+  assert.equal(park.pieces.filter((p) => p.kind === 'outer').length, 4)
+  const parts = printPlan(park, { bed: 216, plates: true, floor: true })
+  assert.ok(parts.every((p) => !oversize(p, 216)))
+
+  // Walk clockwise. Each exit must match the next entry from deck to toe,
+  // including the final join back to the first quarter pipe.
+  const rim = park.pieces.filter((p) => p.kind !== 'platform').map((p) => {
+    assert.ok(p.coping)
+    const { length: l, width: w } = p
+    const point = (x: number, y: number) => {
+      for (let i = 0; i < p.turn; i++) [x, y] = [(i % 2 ? l : w) - y, x]
+      return [p.x + x, p.y + y]
+    }
+    const entry = p.kind === 'corner' ? [point(l, 0), point(l, w)] : [point(0, 0), point(l, 0)]
+    const exit = p.kind === 'outer' ? [point(0, 0), point(0, w)] : [point(0, w), point(l, w)]
+    return { entry, exit, height: p.height }
+  })
+  rim.forEach((part, i) => {
+    const next = rim[(i + 1) % rim.length]
+    assert.deepEqual(part.exit, next.entry)
+    assert.equal(part.height, next.height)
+  })
 })
 
 test('One with everything places every model and fits a 220 mm printer', () => {

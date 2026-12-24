@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { spot } from './spots'
-import { constrainView } from './navigation'
+import { constrainView, nearPlane } from './navigation'
 import { dispose, fingerboard, ground, lighting, outline, pieceMesh, place, thumbnails } from './meshes'
 import { clamp, fits, PITCH, span, type Mode, type Park, type Piece } from './model'
 
@@ -452,6 +452,11 @@ export class View {
     }
     if (!this.dirty) return
     constrainView(c.position, this.controls.target, this.state.mode, this.state.park)
+    const near = nearPlane(c.position.z, this.state.mode)
+    if (c.near !== near) {
+      c.near = near
+      c.updateProjectionMatrix()
+    }
     if (this.state.mode !== 'top') this.environment?.update(c, this.state.mode === 'fly')
     this.renderer.render(this.scene, c)
     this.dirty = false

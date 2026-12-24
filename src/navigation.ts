@@ -3,6 +3,13 @@ import { clamp, PITCH, type Mode, type Park } from './model'
 
 const eyeHeight = 6
 
+// The grid is 0.08 mm below the riding surface. A fixed 1 mm near plane
+// loses that separation when the camera pulls back to frame a big bowl.
+// Keep the full 168 mm ramps and coping in view even at close range.
+export function nearPlane(eyeZ: number, mode: Mode) {
+  return mode === 'fly' ? 1 : Math.max(1, (eyeZ - 200) / 8)
+}
+
 // The gridded deck is at z=0, above the surrounding floor. Apply the same
 // limits after wheel, touch and keyboard input, before the next frame is drawn.
 export function constrainView(

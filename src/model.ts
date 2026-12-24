@@ -265,9 +265,43 @@ export function everything(): Park {
     ],
   }
 }
+export function area51(): Park {
+  const cols = 30,
+    rows = 20
+  const bend = { length: 4, width: 4, height: 98 }
+  const pipe = (x: number, y: number, turn: number, width: number) =>
+    create('quarter', x, y, turn, { ...bend, width, color: 2 })
+  const deck = { length: 3, width: 4, height: bend.height }
+
+  // Follow the coping up the west wall and across the north pockets.
+  // The unequal pocket widths offset the two decks by two cells.
+  const half = [
+    pipe(0, 4, 0, 4),
+    pipe(0, 8, 0, 4),
+    pipe(0, 12, 0, 4),
+    create('corner', 0, 16, 3, bend),
+    pipe(4, 16, 3, 5),
+    create('corner', 9, 16, 2, bend),
+    create('outer', 9, 12, 2, { ...bend, color: 1 }),
+    pipe(13, 12, 3, 3),
+    pipe(16, 12, 3, 3),
+    create('outer', 19, 12, 3, { ...bend, color: 1 }),
+    create('corner', 19, 16, 3, bend),
+    pipe(23, 16, 3, 3),
+    create('corner', 26, 16, 2, bend),
+    create('platform', 13, 16, 0, deck),
+    create('platform', 16, 16, 0, deck),
+  ]
+  const opposite = half.map((p) => {
+    const [w, h] = span(p)
+    return { ...p, id: uid(), x: cols - p.x - w, y: rows - p.y - h, turn: (p.turn + 2) % 4 }
+  })
+  return { version: 1, name: 'Area 51', sky: 'Area 51', cols, rows, pieces: [...half, ...opposite] }
+}
 export const presets = [
   ['Warehouse 08', starter],
   ['One with everything', everything],
+  ['Area 51', area51],
   ['Wrecking Yard', wreckingYard],
   ['Rooftop Run', rooftop],
   ['Mini Ramp', mini],
