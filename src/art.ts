@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { horizon, panoramaProjection } from './horizon'
+import { skyDome } from './horizon'
 
 export function random(seed = 3) {
   return () => ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296
@@ -227,25 +227,5 @@ export function panorama(sky: keyof typeof moods) {
   return wrapPanorama(c)
 }
 export function wrapPanorama(c: CanvasRenderingContext2D) {
-  const map = texture(c, true)
-  map.wrapT = T.ClampToEdgeWrapping
-  const { value, update } = horizon()
-  const sky = { pano: { value: map }, skyRotation: { value } }
-  const mat = new T.ShaderMaterial({
-    uniforms: sky,
-    side: T.BackSide,
-    depthWrite: false,
-    vertexShader:
-      'varying vec3 dir;void main(){dir=position;vec4 pos=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=pos.xyww;}',
-    fragmentShader: `varying vec3 dir;
-    ${panoramaProjection}
-    void main() {
-      gl_FragColor = vec4(scenery(panoramaUV(dir)), 1.);
-      #include <colorspace_fragment>
-    }`,
-  })
-  const scene = new T.Mesh(new T.SphereGeometry(3500, 48, 24), mat)
-  scene.frustumCulled = false
-  scene.renderOrder = -100
-  return { scene, sky, map, update }
+  return skyDome(texture(c, true))
 }

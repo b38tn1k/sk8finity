@@ -1,33 +1,74 @@
-import { Matrix3, Matrix4, Vector3, type PerspectiveCamera } from 'three'
-import { clamp } from './model'
+import * as T from 'three'
+import type { Sky } from './model'
 
-// Raise the view of the distant scenery as the editor looks down. A single
-// rotation about camera-right keeps a level horizon straight across a wide
-// viewport. Adding a vertical UV offset instead would bend it at the sides.
-export function horizon() {
-  const value = new Matrix3()
-  const axis = new Vector3()
-  const rotation = new Matrix4()
-  function update(camera: PerspectiveCamera, fly: boolean, outdoor: boolean) {
-    if (fly) return value.identity()
-    const tilt = Math.asin(clamp(-camera.getWorldDirection(axis).z, -1, 1))
-    const lift = clamp(tilt - 0.22, 0, 0.39) + (outdoor ? clamp(tilt * 0.22, 0, 0.055) : 0)
-    axis.set(1, 0, 0).applyQuaternion(camera.quaternion)
-    return value.setFromMatrix4(rotation.makeRotationAxis(axis, lift))
-  }
-  return { value, update }
+// The ground texture can only start below the artwork on each 1024px sky.
+// Keep this in panorama coordinates, independent of the camera or park size.
+export const groundRows: Record<Exclude<Sky, 'Warehouse' | 'Area 51'>, [number, number]> = {
+  Boardwalk: [750, 816],
+  Schoolyard: [694, 770],
+  'Red Rock': [706, 786],
+  'Air Temple': [758, 866],
+  Sunset: [854, 926],
+  Daybreak: [854, 926],
+  Midnight: [854, 926],
 }
 
-// Both materials sample the exact same panorama ray, independent of zoom.
+export const floorZ = -18
+const horizonRow = 558
+const pixelsPerRadian = 1024 * 0.64
+
+// At grazing angles, project the strip of painted terrain between the
+// horizon and the far edge of the court. Only downward rays change.
+// This keeps the whole shoreline beyond the deck, even at maximum zoom.
+export function terrainScale(eye: T.Vector3, radius: number, row: number) {
+  const range = Math.hypot(eye.x, eye.y) + radius
+  const height = eye.z - floorZ
+  return Math.max(1, (range * Math.tan((row - horizonRow) / pixelsPerRadian)) / height)
+}
+
+// +Y is always the centre of the panorama and +Z is always up. Both
+// shaders receive a world-space ray. Only the view changes when orbiting.
 export const panoramaProjection = `
   uniform sampler2D pano;
-  uniform mat3 skyRotation;
+  uniform float groundScale;
   vec2 panoramaUV(vec3 ray) {
-    vec3 d = skyRotation * normalize(ray);
+    vec3 d = normalize(vec3(ray.xy, ray.z < 0. ? ray.z * groundScale : ray.z));
+    // Row 558 is the waterline. Keep it exactly on the equator so
+    // perspective projects it as a straight line even at wide aspect ratios.
     return vec2(.5 + atan(d.x, d.y) / 6.2831853,
-                .46 + asin(clamp(d.z, -1., 1.)) * .64);
+                1. - ${horizonRow}. / 1024. + asin(clamp(d.z, -1., 1.)) * ${pixelsPerRadian} / 1024.);
   }
   vec3 scenery(vec2 uv) {
     return texture2D(pano, vec2(uv.x, clamp(uv.y, .001, .999))).rgb;
   }
 `
+
+export function skyDome(map: T.Texture) {
+  map.wrapT = T.ClampToEdgeWrapping
+  const sky = { pano: { value: map }, groundScale: { value: 1 } }
+  const mat = new T.ShaderMaterial({
+    uniforms: sky,
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader:
+      'varying vec3 dir;void main(){dir=position;vec4 pos=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=pos.xyww;}',
+    fragmentShader: `varying vec3 dir;
+    ${panoramaProjection}
+    void main() {
+      gl_FragColor = vec4(scenery(panoramaUV(dir)), 1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const scene = new T.Mesh(new T.SphereGeometry(3500, 48, 24), mat)
+  scene.frustumCulled = false
+  scene.renderOrder = -100
+  return {
+    scene,
+    sky,
+    map,
+    // Follow the eye in translation only. The dome never inherits camera tilt.
+    update(camera: T.PerspectiveCamera) {
+      scene.position.copy(camera.position)
+    },
+  }
+}

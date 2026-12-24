@@ -74,6 +74,7 @@ test('rotations deduplicate but a selected export has only one part', () => {
 test('One with everything places every model and fits a 220 mm printer', () => {
   const park = everything()
   assert.equal(park.name, 'One with everything')
+  assert.equal(park.sky, 'Air Temple')
   assert.ok(presets.some(([name, make]) => name === park.name && make === everything))
   assert.deepEqual(new Set(park.pieces.map((p) => p.kind)), new Set(kinds))
   const parts = printPlan(park, { bed: 216, plates: true, floor: true })

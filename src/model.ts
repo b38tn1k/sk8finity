@@ -27,7 +27,7 @@ export const skies = [
   'Schoolyard',
   'Boardwalk',
   'Red Rock',
-  'Roswell',
+  'Area 51',
   'Air Temple',
   ...rooftops,
 ] as const
@@ -176,13 +176,27 @@ export function mini(): Park {
 }
 export const rooftop = (): Park => ({ ...starter(), name: 'Rooftop Run', sky: 'Sunset' })
 
+// Presets get fresh IDs on every load. Match the actual design when
+// migrating its default scene so edits and existing IDs survive the upgrade.
+function matchesLayout(park: Park, preset: Park) {
+  return (
+    park.name === preset.name &&
+    park.cols === preset.cols &&
+    park.rows === preset.rows &&
+    park.pieces.length === preset.pieces.length &&
+    park.pieces.every((piece, i) =>
+      Object.entries(piece).every(([key, value]) => key === 'id' || value === preset.pieces[i][key as keyof Piece]),
+    )
+  )
+}
+
 // The first build autosaved its demo as soon as the page opened. Upgrade only
 // the untouched demo on first visit, never a park loaded from a project file.
 export function restorePark(value: unknown): Park {
   const park = parsePark(value)
   if ((value as { editorRevision?: number }).editorRevision || park.name !== 'Rooftop Run') return park
-  const layout = (p: Park) => JSON.stringify({ ...p, pieces: p.pieces.map(({ id, ...rest }) => rest) })
-  return layout(park) === layout(parsePark(rooftop())) ? starter() : park
+  const old = rooftop()
+  return park.sky === old.sky && matchesLayout(park, old) ? starter() : park
 }
 export const blank = (): Park => ({ ...starter(), pieces: [], name: 'Untitled Park' })
 export function wreckingYard(): Park {
@@ -229,7 +243,7 @@ export function everything(): Park {
     name: 'One with everything',
     cols: 22,
     rows: 15,
-    sky: 'Roswell',
+    sky: 'Air Temple',
     pieces: [
       create('outer', 5, 9, 3, bend),
       create('quarter', 5, 12, 0, bend),
@@ -322,13 +336,15 @@ export function feature(p: Piece) {
   return { x: 8, y: (w - width) / 2, l: l - 16, w: width, h: p.height }
 }
 export function parsePark(raw: unknown): Park {
-  const p = raw as Park
+  const p = raw as Omit<Park, 'sky'> & { sky: Sky | 'Roswell' }
+  // Retired scene IDs still occur in autosaves, projects and exported kits.
+  const sky = p?.sky === 'Roswell' ? 'Area 51' : p?.sky
   const int = (x: number, a: number, b: number) => Number.isInteger(x) && x >= a && x <= b
   if (
     !p ||
     p.version !== 1 ||
     typeof p.name !== 'string' ||
-    !skies.includes(p.sky) ||
+    !skies.includes(sky) ||
     !Array.isArray(p.pieces) ||
     !int(p.cols, 4, 32) ||
     !int(p.rows, 4, 32) ||
@@ -340,7 +356,7 @@ export function parsePark(raw: unknown): Park {
     name: p.name.trim().slice(0, 48) || 'New Park',
     cols: p.cols,
     rows: p.rows,
-    sky: p.sky,
+    sky,
     pieces: [],
   }
   for (const q of p.pieces) {
@@ -368,6 +384,10 @@ export function parsePark(raw: unknown): Park {
       throw Error('Invalid or overlapping park pieces')
     const { kind, id, x, y, turn, length, width, color, coping, steps, height } = q
     park.pieces.push({ kind, id, x, y, turn, length, width, color, coping, steps, height })
+  }
+  if (p.sky === 'Roswell') {
+    const preset = everything()
+    if (matchesLayout(park, preset)) park.sky = preset.sky
   }
   return park
 }

@@ -1,8 +1,9 @@
-import { Matrix3, PerspectiveCamera, Vector3 } from 'three'
-import { horizon } from '../src/horizon'
+import { PerspectiveCamera, Texture, Vector3 } from 'three'
+import { floorZ, groundRows, skyDome, terrainScale } from '../src/horizon'
+import { chamberScale } from '../src/hangar'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, parsePark, restorePark, rooftop, skies, starter } from '../src/model'
+import { blank, everything, parsePark, restorePark, rooftop, skies, starter } from '../src/model'
 import { printPlan } from '../src/print-plan'
 
 test('Warehouse is the default and only the old untouched autosave upgrades', () => {
@@ -32,26 +33,95 @@ test('all sky choices round-trip without affecting printed parts', () => {
   assert.throws(() => parsePark({ ...park, sky: 'Unknown' }))
 })
 
-test('the panorama horizon stays straight at every orbit heading, tilt and zoom', () => {
-  const camera = new PerspectiveCamera(42, 2.4, 1, 12000)
+test('old Roswell files retain their pieces and get the right replacement scene', () => {
+  assert.equal(
+    skies.some((name: string) => name === 'Roswell'),
+    false,
+  )
+  assert.ok(skies.includes('Area 51'))
+  const preset = everything()
+  const old = { ...preset, sky: 'Roswell' }
+  assert.deepEqual(parsePark(old), preset)
+  assert.deepEqual(restorePark({ ...old, editorRevision: 2 }), preset)
+  const edited = structuredClone(old)
+  edited.pieces[0].color = 3
+  assert.deepEqual(parsePark(edited), { ...edited, sky: 'Area 51' })
+  assert.deepEqual(restorePark({ ...old, name: 'My lab' }), { ...preset, name: 'My lab', sky: 'Area 51' })
+  assert.equal(parsePark({ ...old, sky: 'Area 51' }).sky, 'Area 51')
+  assert.throws(() => parsePark({ ...old, pieces: [...old.pieces, old.pieces[0]] }))
+})
+
+test('the sky stays on the park axes as the eye orbits, zooms and flies', () => {
+  const camera = new PerspectiveCamera(55, 2.4, 1, 12000)
   camera.up.set(0, 0, 1)
-  const projection = horizon()
+  const dome = skyDome(new Texture())
+  const target = new Vector3(-75, 120, 36)
+  const landmark = new Vector3(0.4, 0.8, 0.2).normalize()
   for (const angle of [0, 1.13, 3.14, 5.9])
-    for (const tilt of [0.041, 0.2, 0.56, 0.91, 1.4]) {
-      let previous: number[] | undefined
+    for (const tilt of [-0.75, 0.041, 0.2, 0.56, 0.91, 1.4])
       for (const distance of [50, 940, 3400]) {
         camera.position
           .set(Math.sin(angle) * Math.cos(tilt), -Math.cos(angle) * Math.cos(tilt), Math.sin(tilt))
           .multiplyScalar(distance)
-        camera.lookAt(0, 0, 0)
-        const rotation = projection.update(camera, false, true)
-        const z = (x: number, y: number) =>
-          new Vector3(x, y, -1).applyQuaternion(camera.quaternion).applyMatrix3(rotation).z
-        const horizonY = -z(0, 0) / (z(0, 1) - z(0, 0))
-        for (const x of [-1.6, -0.8, 0, 0.8, 1.6]) assert.ok(Math.abs(z(x, horizonY)) < 1e-8)
-        if (previous) rotation.elements.forEach((v, i) => assert.ok(Math.abs(v - previous![i]) < 1e-8))
-        previous = rotation.toArray()
+          .add(target)
+        camera.lookAt(target)
+        dome.update(camera)
+        assert.deepEqual(dome.scene.position, camera.position)
+        const ray = dome.scene.localToWorld(landmark.clone()).sub(camera.position)
+        assert.ok(ray.distanceTo(landmark) < 1e-9)
       }
+})
+
+test('ground transitions start below the lowest scenery on each panorama', () => {
+  // Includes the last foam line, fence, cacti, clouds and skyline windows.
+  const bottom = {
+    Boardwalk: 740,
+    Schoolyard: 684,
+    'Red Rock': 696,
+    'Air Temple': 746,
+    Sunset: 846,
+    Midnight: 846,
+    Daybreak: 846,
+  }
+  for (const key of Object.keys(groundRows) as (keyof typeof groundRows)[]) {
+    const [start, end] = groundRows[key]
+    assert.ok(start > bottom[key] && start < end && end <= 1024, key)
+  }
+})
+
+test('the orbit eye stays inside the lab at wide zoom and steep angles', () => {
+  assert.equal(chamberScale(200, 275, 80), 1)
+  for (const distance of [500, 910, 3400, 12000]) {
+    for (const pitch of [0.04, 0.33, 0.78, 1.56]) {
+      const horizontal = distance * Math.cos(pitch)
+      const up = distance * Math.sin(pitch)
+      const scale = chamberScale(horizontal, 0, up)
+      assert.ok(horizontal < (1260 - 273 - 247) * scale, 'clear of the landing pads')
+      assert.ok(up + 212 < 1120 * scale, 'below the ceiling')
+      assert.ok(Math.abs(scale - chamberScale(0, -horizontal, up)) < 1e-8)
     }
-  assert.deepEqual(projection.update(camera, true, true), new Matrix3())
+  }
+})
+
+test('the Boardwalk shoreline stays beyond all four deck corners at low and high angles', () => {
+  const start = groundRows.Boardwalk[0]
+  for (const [w, d] of [
+    [180, 174],
+    [558, 405],
+    [768, 762],
+  ]) {
+    for (const eye of [
+      new Vector3(50, -90, 6),
+      new Vector3(0, -3400, 145),
+      new Vector3(-1800, 895, 360),
+      new Vector3(245, -750, 1320),
+    ]) {
+      const scale = terrainScale(eye, Math.hypot(w, d), start)
+      for (const x of [-w, w])
+        for (const y of [-d, d]) {
+          const depression = Math.atan2((eye.z - floorZ) * scale, Math.hypot(x - eye.x, y - eye.y))
+          assert.ok(558 + 1024 * 0.64 * depression >= start - 1e-6)
+        }
+    }
+  }
 })

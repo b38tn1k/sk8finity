@@ -241,7 +241,9 @@ export class View {
     ctrl.enabled = !fly
     ctrl.enableRotate = !top
     ctrl.mouseButtons.LEFT = top ? T.MOUSE.PAN : T.MOUSE.ROTATE
-    c.fov = fly ? 70 : top ? 17 : 42
+    // The horizon is fixed in world space. Start Orbit low enough to
+    // see the scenery and leave headroom for the ramps when framing.
+    c.fov = fly ? 70 : top ? 17 : 55
     if (fly) {
       c.position.set(-width * 0.23, -depth * 0.07, 73)
       this.yaw = Math.PI * 0.48
@@ -255,7 +257,7 @@ export class View {
         c.position.set(0, -0.01, (Math.max(depth, width / c.aspect) * 0.56) / hf + 95)
         ctrl.maxDistance = 17000
       } else {
-        const dir = new T.Vector3(0.32, -1, 0.66).normalize()
+        const dir = new T.Vector3(0.32, -1, 0.34).normalize()
         const rx = new T.Vector3().crossVectors(c.up, dir).normalize()
         const ry = new T.Vector3().crossVectors(dir, rx)
         let dist = 0

@@ -3,12 +3,14 @@ import { canvas, random, texture, wrapPanorama, panorama } from './art'
 import { roof } from './meshes'
 import { surround } from './surround'
 import { warehouse } from './warehouse'
-import { specialSky } from './skylines'
+import { hangar } from './hangar'
+import { terrainScale, groundRows } from './horizon'
+import { airTemple } from './skylines'
 import type { Park, Sky } from './model'
-type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard' | 'Roswell' | 'Air Temple'
+type Outdoor = 'Boardwalk' | 'Red Rock' | 'Schoolyard' | 'Air Temple'
 type Pixel = [number, number]
 function outdoors(sky: Outdoor) {
-  if (sky === 'Roswell' || sky === 'Air Temple') return specialSky(sky)
+  if (sky === 'Air Temple') return airTemple()
   const w = 4096,
     c = canvas(w, 1024),
     r = random(824)
@@ -196,6 +198,18 @@ function outdoors(sky: Outdoor) {
       }
       palm(x, 670, 105 + r() * 150)
     }
+    // Draw the surf in the same panorama as the islands. The sand continues
+    // into the textured foreground after the last wave, at every zoom level.
+    gradient(686, 764, ['#43c8c800', '#70d9cc', '#b8e2c5', '#dfb880'])
+    rect('#dfb880', 0, 764, w, 260)
+    for (let x = 0; x < w; x += 2) {
+      const a = (2 * Math.PI * x) / w
+      const surf = 726 + Math.cos(a * 17) * 4 + Math.sin(a * 31) * 2 + Math.sin(a * 93)
+      rect('#d4a975', x, surf, 2, 22)
+      rect('#dfb880', x, surf + 10, 2, 40)
+      rect('#fffbea', x, surf - 3, 2, 3 + r() * 2)
+      if (r() < 0.6) rect('#f8ffebbb', x, surf - 4 - 8 * r(), 6, 1)
+    }
   } else if (desert) {
     gradient(598, 1024, ['#e77f49', '#aa5549', '#452f48'])
     for (let i = 0; i < 33; i++) {
@@ -332,9 +346,8 @@ function court(park: Park, sky: Outdoor) {
     r = random(17)
   const beach = sky === 'Boardwalk',
     school = sky === 'Schoolyard',
-    alien = sky === 'Roswell',
     temple = sky === 'Air Temple'
-  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : alien ? '#37354f' : temple ? '#dfad74' : '#65505a'
+  c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : temple ? '#dfad74' : '#65505a'
   c.fillRect(0, 0, 1024, 768)
   if (temple) {
     for (let x = 0; x < 1024; x += 64)
@@ -355,28 +368,6 @@ function court(park: Park, sky: Outdoor) {
           c.stroke()
         }
       }
-  }
-  if (alien) {
-    c.strokeStyle = '#67eece'
-    c.lineWidth = 3
-    c.strokeRect(17, 17, 990, 734)
-    c.fillStyle = '#cfcde2'
-    for (const x of [36, 930]) for (let y = 105; y < 685; y += 80) c.fillRect(x, y, 58, 8)
-    c.font = 'bold 42px monospace'
-    c.textAlign = 'center'
-    for (let side = 0; side < 2; side++) {
-      c.save()
-      c.translate(512, 54)
-      c.rotate(Math.PI)
-      c.fillText('SECTOR  42', 0, 15)
-      c.restore()
-      for (let x = 65; x < 344; x += 32) {
-        c.fillRect(x, 40, 16, 29)
-        c.fillRect(1008 - x, 40, 16, 29)
-      }
-      c.translate(1024, 768)
-      c.rotate(Math.PI)
-    }
   }
   if (beach)
     for (let i = 0; i < 64; i++) {
@@ -417,7 +408,7 @@ function court(park: Park, sky: Outdoor) {
   }
   const top = new T.MeshStandardMaterial({ map: texture(c, true) })
   const edge = new T.MeshStandardMaterial({
-    color: beach ? '#855443' : school || alien ? '#39414e' : '#964e3d',
+    color: beach ? '#855443' : school ? '#39414e' : '#964e3d',
   })
   const slab = new T.Mesh(new T.BoxGeometry(w * 2, d * 2, 54), [edge, edge, edge, edge, top, edge])
   slab.position.z = -43
@@ -476,19 +467,6 @@ function court(park: Park, sky: Outdoor) {
       box(group, 0, 0, 19, ext * 2, 8, 7, '#a43827')
       box(group, 0, 0, 23, ext * 2, 8, 2, '#ffbd57')
       box(group, 0, 0, 0, ext * 2, 6, 4, '#a43827')
-    } else if (alien) {
-      const count = Math.ceil(ext / 60)
-      for (let j = 0; j <= count; j++) {
-        const x = -ext + (2 * ext * j) / count
-        box(group, x, 0, -8, 15, 15, 16, '#1e2034')
-        const light = new T.Mesh(
-          new T.CylinderGeometry(4, 5, 9, 8),
-          new T.MeshBasicMaterial({ color: j === 0 || j === count ? '#ff5973' : '#68ffe4' }),
-        )
-        light.rotation.x = Math.PI / 2
-        light.position.set(x, 0, 4)
-        group.add(light)
-      }
     } else if (beach) {
       const count = Math.ceil(ext / 43)
       for (let j = 0; j <= count; j++)
@@ -519,7 +497,7 @@ const lighting: Record<Sky, [string, string, number, string]> = {
   Boardwalk: ['#dfffff', '#fff3d7', 2.3, '#ffe6d0'],
   Schoolyard: ['#f0f4ff', '#ffe1ac', 2.14, '#ffe8d9'],
   'Red Rock': ['#ffded5', '#ffb265', 2.25, '#ffa7a0'],
-  Roswell: ['#b4eeff', '#ffb198', 1.65, '#ae8cff'],
+  'Area 51': ['#c1eeff', '#ecfbeb', 1.85, '#83ffdb'],
   'Air Temple': ['#edfbff', '#ffebba', 2.22, '#ffd2c1'],
   Sunset: ['#fff5f9', '#ffe0bb', 2.12, '#ffe9ef'],
   Daybreak: ['#fff5f9', '#fffdf5', 2.12, '#ffe9ef'],
@@ -531,20 +509,18 @@ export function spot(park: Park) {
   const [fill, key, intensity, front] = lighting[sky]
   const lights = { fill, key, intensity, front }
   if (sky === 'Warehouse') return { ...warehouse(park), lights }
+  if (sky === 'Area 51') return { ...hangar(park), lights }
   const outdoor =
     sky === 'Boardwalk' ||
     sky === 'Schoolyard' ||
     sky === 'Red Rock' ||
-    sky === 'Roswell' ||
     sky === 'Air Temple'
   const bg = outdoor ? outdoors(sky) : panorama(sky)
   const set = outdoor ? court(park, sky) : { root: roof(park), update: () => {} }
-  const floor = surround(
-    sky,
-    park.cols * 21 + (outdoor ? 96 : 80),
-    park.rows * 21 + (outdoor ? 90 : 77),
-    bg.sky,
-  )
+  const w = park.cols * 21 + (outdoor ? 96 : 80)
+  const d = park.rows * 21 + (outdoor ? 90 : 77)
+  const floor = surround(sky, w, d, bg.sky)
+  const radius = Math.hypot(w, d)
   root.add(bg.scene, floor, set.root)
   root.addEventListener('removed', () => bg.map.dispose())
   return {
@@ -552,8 +528,9 @@ export function spot(park: Park) {
     lights,
     update(camera: T.PerspectiveCamera, fly: boolean) {
       set.update(camera, fly)
-      bg.scene.position.copy(camera.position)
-      bg.update(camera, fly, outdoor)
+      bg.update(camera)
+      if (outdoor && sky !== 'Air Temple')
+        bg.sky.groundScale.value = terrainScale(camera.position, radius, groundRows[sky][0])
     },
   }
 }
