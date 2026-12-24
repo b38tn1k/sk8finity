@@ -41,7 +41,6 @@ import {
   Wind,
   GitBranch,
   FileArchive,
-  Music2,
   ArrowUpRight,
   ArrowUp,
   ArrowDown,
@@ -951,7 +950,14 @@ function App() {
               <a href="https://b38tn1k.com" target="_blank" rel="noopener noreferrer">
                 B38TN1K
               </a>{' '}
-              spent the tokens and made the music, solo and in bands.
+              spent the tokens and made the{' '}
+              <a
+                href={albumDownload}
+                title="Download sk8finity FM Vol. 1 (ZIP)"
+                aria-label="Music – download sk8finity FM Vol. 1 (ZIP)"
+              >
+                music
+              </a>, solo and in bands.
             </span>
           </div>
           <nav className="source-links" aria-label="Project links">
@@ -974,9 +980,6 @@ function App() {
                 Procedural worlds <ArrowUpRight />
               </a>
             )}
-            <a href={albumDownload} title="Download sk8finity FM Vol. 1 (ZIP)">
-              <Music2 /> Download album
-            </a>
             <a
               href="https://github.com/b38tn1k/sk8finity"
               target="_blank"
