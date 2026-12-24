@@ -681,7 +681,7 @@ footer {
   position: relative;
   border-top: 1px solid #393844;
   background: var(--base);
-  padding: 0 19px 17px;
+  padding: 0 19px;
   min-width: 0;
 }
 .shelf-title {
@@ -931,9 +931,6 @@ h3 {
   .shelf-title {
     height: 39px;
   }
-  footer {
-    padding-bottom: 12px;
-  }
   .piece {
     height: 95px;
   }
@@ -1015,7 +1012,7 @@ h3 {
     grid-auto-columns: 110px;
   }
   footer {
-    padding: 0 11px 12px;
+    padding: 0 11px;
   }
   .hud-left,
   .hud-right {
@@ -1181,9 +1178,6 @@ h3 {
   .shelf {
     grid-auto-columns: minmax(106px, 1fr);
   }
-  footer {
-    padding-bottom: 6px;
-  }
   .hud-left,
   .hud-right {
     top: 6px;
@@ -1196,28 +1190,33 @@ h3 {
   }
 }
 
-footer {
-  padding-bottom: 0;
-}
 .credits,
+.tagline,
 .source-links,
-.credits a {
+.source-links a {
   display: flex;
   align-items: center;
 }
 .credits {
   justify-content: space-between;
   font-size: 12px;
+  line-height: 1.5;
   color: #b1b2c3;
-  padding: 9px 1px 10px;
-  gap: 10px;
+  padding: 8px 1px;
+  gap: 16px;
+}
+.tagline {
+  flex-wrap: wrap;
+  column-gap: 16px;
+  text-wrap: balance;
 }
 .source-links {
   gap: 18px;
 }
-.credits a {
-  display: inline-flex;
+.source-links a {
   gap: 4px;
+}
+.credits a {
   text-decoration: none;
   color: #e3e3ec;
   font-weight: 700;
@@ -1230,43 +1229,6 @@ footer {
 .credits svg {
   width: 13px;
   height: 13px;
-  vertical-align: middle;
-}
-.credit-author {
-  margin-left: 12px;
-  border-left: 1px solid #444450;
-  padding-left: 12px;
-}
-.credit-author a {
-  gap: 1px;
-}
-.credit-author a > span {
-  color: #b1b2c3;
-  font-weight: 500;
-  margin-right: 2px;
-}
-.intro a {
-  display: inline;
-}
-@media (max-width: 1560px) {
-  .tagline .intro {
-    display: block;
-    margin-bottom: 3px;
-    text-wrap: balance;
-  }
-  .intro + .credit-author {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-}
-@media (max-width: 1040px) {
-  .music-credit {
-    display: block;
-    border: 0;
-    margin: 3px 0 0;
-    padding: 0;
-  }
 }
 .skymenu {
   max-height: calc(100dvh - 325px);
@@ -1280,31 +1242,42 @@ footer {
 @media (max-width: 880px) {
   .credits {
     font-size: 11px;
-    line-height: 1.5;
     padding-block: 6px;
-  }
-  .credit-author {
-    padding: 0;
-    margin: 0;
-    display: block;
-    border: 0;
   }
   .source-links {
     gap: 10px;
   }
 }
-@media (max-width: 470px) {
-  .source-links {
+@media (max-width: 750px) {
+  .credits,
+  .tagline {
     flex-direction: column;
-    align-items: flex-start;
     gap: 0;
+    text-align: center;
   }
-  .credits {
-    font-size: 11px;
-    gap: 4px;
+  .source-links {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 14px;
   }
   .source-links a {
-    min-height: 22px;
+    min-height: 24px;
+  }
+}
+@media (max-width: 425px) {
+  .source-links svg {
+    display: none;
+  }
+  .source-links {
+    column-gap: 10px;
+  }
+}
+@media (max-width: 382px) {
+  .credits {
+    letter-spacing: -0.025em;
+  }
+  .source-links {
+    column-gap: 8px;
   }
 }
 @media (max-height: 580px) {
@@ -1893,13 +1866,5 @@ dialog.wide-dialog {
   }
   .fit-row .secondary {
     flex-grow: 1;
-  }
-}
-@media (max-height: 580px) and (min-width: 660px) {
-  .credits .credit-author:not(.music-credit) {
-    display: inline;
-  }
-  .credits .credit-author + .credit-author:not(.music-credit) {
-    margin-left: 8px;
   }
 }

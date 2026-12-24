@@ -934,59 +934,55 @@ function App() {
         </div>
         <div className="credits">
           <div className="tagline">
-            <span className="intro">
-              A{' '}
+            <span>
+              A vibe-coded skatepark builder for{' '}
+              <a href="https://zackfreedman.com/" target="_blank" rel="noopener noreferrer">
+                Zack Freedman
+              </a>’s{' '}
               <a
                 href="https://www.youtube.com/watch?v=ra_9zU-mnl8"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 Gridfinity
-              </a>{' '}
-              skatepark builder. Vibe coded.{' '}
-              {park.sky === 'Sloppy Puppy Slugs' ? (
-                <a
-                  href="https://github.com/b38tn1k/sk8finity#sloppy-puppy-slugs"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="How DeepDream turned a 360° photograph into Sloppy Puppy Slugs"
-                >
-                  DeepDream AI art
-                </a>
-              ) : (
-                <a
-                  href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="See how Air Temple is drawn in code"
-                >
-                  Procedural worlds
-                </a>
-              )}
-              . Original music. Open source.
-            </span>
-            <span className="credit-author">
-              Gridfinity by{' '}
-              <a href="https://zackfreedman.com/" target="_blank" rel="noopener noreferrer">
-                Zack Freedman
-                <ArrowUpRight />
-              </a>
-            </span>
-            <span className="credit-author">
+              </a>.
+            </span>{' '}
+            <span>
               <a href="https://b38tn1k.com" target="_blank" rel="noopener noreferrer">
-                <span>tokens spent by</span> B38TN1K
-                <ArrowUpRight />
-              </a>
-            </span>
-            <span className="credit-author music-credit">
-              Music by B38TN1K and bands they’ve played in.{' '}
-              <a href={albumDownload} title="Download sk8finity FM Vol. 1 (ZIP)">
-                <Music2 /> Download album
-              </a>
+                B38TN1K
+              </a>{' '}
+              spent the tokens and made the music, solo and in bands.
             </span>
           </div>
-          <div className="source-links">
-            <a href="https://github.com/b38tn1k/sk8finity" target="_blank" rel="noopener noreferrer">
+          <nav className="source-links" aria-label="Project links">
+            {park.sky === 'Sloppy Puppy Slugs' ? (
+              <a
+                href="https://github.com/b38tn1k/sk8finity#sloppy-puppy-slugs"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="How DeepDream turned a 360° photograph into Sloppy Puppy Slugs"
+              >
+                DeepDream AI art <ArrowUpRight />
+              </a>
+            ) : (
+              <a
+                href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="See how Air Temple is drawn in code"
+              >
+                Procedural worlds <ArrowUpRight />
+              </a>
+            )}
+            <a href={albumDownload} title="Download sk8finity FM Vol. 1 (ZIP)">
+              <Music2 /> Download album
+            </a>
+            <a
+              href="https://github.com/b38tn1k/sk8finity"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open source on GitHub"
+            >
               <GitBranch />
               GitHub
             </a>
@@ -997,7 +993,7 @@ function App() {
               <FileArchive />
               Source ZIP
             </a>
-          </div>
+          </nav>
         </div>
       </footer>
       {modal === 'export' && <PrintDialog park={park} piece={picked} close={() => show(null)} />}
