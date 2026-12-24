@@ -103,12 +103,13 @@ test('the sky stays on the park axes as the eye orbits, zooms and flies', () => 
 })
 
 test('ground transitions start below the lowest scenery on each panorama', () => {
-  // Includes the last foam line, fence, cacti, clouds and dream landmarks.
+  // Includes the last foam line, fence, cacti, clouds, riverbank and dream landmarks.
   const bottom = {
     Boardwalk: 740,
     Schoolyard: 684,
     'Red Rock': 696,
     'Air Temple': 746,
+    'Extinction Event': 808,
     'Sloppy Puppy Slugs': 770,
   }
   for (const key of Object.keys(groundRows) as (keyof typeof groundRows)[]) {

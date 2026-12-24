@@ -28,6 +28,7 @@ export const skies = [
   'Red Rock',
   'Area 51',
   'Air Temple',
+  'Extinction Event',
   'Sloppy Puppy Slugs',
 ] as const
 export type Sky = (typeof skies)[number]

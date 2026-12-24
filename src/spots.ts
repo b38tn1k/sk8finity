@@ -5,6 +5,7 @@ import { warehouse } from './warehouse'
 import { hangar } from './hangar'
 import { terrainScale, groundRows, skyDome } from './horizon'
 import { airTemple } from './skylines'
+import { extinction, lavaDeck } from './extinction'
 import type { Park, Sky } from './model'
 type Outdoor = keyof typeof groundRows
 type Pixel = [number, number]
@@ -36,6 +37,7 @@ function dreamSky(invalidate: () => void) {
 function outdoors(sky: Outdoor, invalidate: () => void) {
   if (sky === 'Sloppy Puppy Slugs') return dreamSky(invalidate)
   if (sky === 'Air Temple') return airTemple()
+  if (sky === 'Extinction Event') return extinction()
   const w = 4096,
     c = canvas(w, 1024),
     r = random(824)
@@ -372,9 +374,11 @@ function court(park: Park, sky: Outdoor) {
   const beach = sky === 'Boardwalk',
     school = sky === 'Schoolyard',
     temple = sky === 'Air Temple',
+    jungle = sky === 'Extinction Event',
     dream = sky === 'Sloppy Puppy Slugs'
   c.fillStyle = beach ? '#b07c5d' : school ? '#407f7a' : temple ? '#dfad74' : dream ? '#382854' : '#65505a'
   c.fillRect(0, 0, 1024, 768)
+  if (jungle) lavaDeck(c)
   if (dream) {
     for (const [index, color] of ['#ff7cb5', '#ffa984', '#e8fc79', '#66ffdb', '#88acff'].entries()) {
       const margin = 14 + index * 7
@@ -442,7 +446,7 @@ function court(park: Park, sky: Outdoor) {
   }
   const top = new T.MeshStandardMaterial({ map: texture(c, true) })
   const edge = new T.MeshStandardMaterial({
-    color: beach ? '#855443' : school ? '#39414e' : dream ? '#30213d' : '#964e3d',
+    color: beach ? '#855443' : school ? '#39414e' : dream ? '#30213d' : jungle ? '#241d33' : '#964e3d',
   })
   const slab = new T.Mesh(new T.BoxGeometry(w * 2, d * 2, 54), [edge, edge, edge, edge, top, edge])
   slab.position.z = -43
@@ -490,6 +494,11 @@ function court(park: Park, sky: Outdoor) {
     } else if (school) {
       for (let j = 0; j < 4; j++)
         box(group, 0, -18 - j * 14, 39 - j * 15, ext * 1.48, 14, 14, j % 2 ? '#ffae39' : '#254975')
+    } else if (jungle) {
+      box(group, 0, 0, -11, ext * 2, 8, 10, '#321f33')
+      box(group, 0, 0, -5, ext * 2, 8, 3, '#ff8732')
+      for (let j = -1; j <= 1; j++)
+        box(group, j * (ext - 14), 0, -4, 22, 12, 7, '#483440')
     } else if (dream) {
       // A low edge keeps the whole panorama visible from deck height.
       box(group, 0, 0, -10, ext * 2, 6, 12, '#241737')
@@ -537,6 +546,7 @@ const lighting: Record<Sky, [string, string, number, string]> = {
   'Red Rock': ['#ffded5', '#ffb265', 2.25, '#ffa7a0'],
   'Area 51': ['#c1eeff', '#ecfbeb', 1.85, '#83ffdb'],
   'Air Temple': ['#edfbff', '#ffebba', 2.22, '#ffd2c1'],
+  'Extinction Event': ['#c1edf1', '#ffda9b', 2.28, '#ffa496'],
   'Sloppy Puppy Slugs': ['#dbe4ff', '#ffe2fb', 1.92, '#96fff1'],
 }
 export function spot(park: Park, invalidate: () => void) {
@@ -560,7 +570,9 @@ export function spot(park: Park, invalidate: () => void) {
     update(camera: T.PerspectiveCamera, fly: boolean) {
       set.update(camera, fly)
       bg.update(camera)
-      if (sky !== 'Air Temple')
+      // Keep clouds and animals spanning the horizon at their original
+      // proportions, even when flying just above the deck.
+      if (sky !== 'Air Temple' && sky !== 'Extinction Event')
         bg.sky.groundScale.value = terrainScale(camera.position, radius, groundRows[sky][0])
     },
   }

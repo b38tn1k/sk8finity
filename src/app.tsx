@@ -40,6 +40,7 @@ import {
   Mountain,
   Radiation,
   Wind,
+  Volcano,
   GitBranch,
   ArrowUpRight,
   ArrowUp,
@@ -105,6 +106,7 @@ const skyIcons = {
   'Red Rock': Mountain,
   'Area 51': Radiation,
   'Air Temple': Wind,
+  'Extinction Event': Volcano,
   'Sloppy Puppy Slugs': PawPrint,
 }
 const tools = [
@@ -1055,10 +1057,18 @@ function App() {
               </a>
             ) : (
               <a
-                href="https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts"
+                href={
+                  park.sky === 'Extinction Event'
+                    ? 'https://github.com/b38tn1k/sk8finity/blob/main/src/extinction.ts'
+                    : 'https://github.com/b38tn1k/sk8finity/blob/main/src/skylines.ts'
+                }
                 target="_blank"
                 rel="noopener noreferrer"
-                title="See how Air Temple is drawn in code"
+                title={
+                  park.sky === 'Extinction Event'
+                    ? 'See how the dinosaurs are drawn in code'
+                    : 'See how Air Temple is drawn in code'
+                }
               >
                 Procedural worlds <ArrowUpRight />
               </a>

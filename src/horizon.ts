@@ -8,6 +8,7 @@ export const groundRows: Record<Exclude<Sky, 'Warehouse' | 'Area 51'>, [number, 
   Schoolyard: [694, 770],
   'Red Rock': [706, 786],
   'Air Temple': [758, 866],
+  'Extinction Event': [820, 920],
   'Sloppy Puppy Slugs': [778, 900],
 }
 

@@ -8,6 +8,7 @@ const colors: Record<Location, string> = {
   Boardwalk: '#dfb880',
   'Red Rock': '#bc6642',
   'Air Temple': '#f5e3d4',
+  'Extinction Event': '#19555a',
   'Sloppy Puppy Slugs': '#47325e',
 }
 
@@ -24,6 +25,12 @@ function surface(sky: Location) {
       c.beginPath()
       c.ellipse(rand() * 512, rand() * 512, 15 + rand() * 56, 8 + rand() * 23, 0, 0, Math.PI * 2)
       c.fill()
+    }
+  } else if (sky === 'Extinction Event') {
+    for (let i = 0; i < 440; i++) {
+      const x = rand() * 512, y = rand() * 512
+      c.fillStyle = i % 3 ? '#052a422d' : '#67ebc93d'
+      c.fillRect(x, y, 6 + rand() * 42, 2)
     }
   } else if (!sand) {
     const step = sky === 'Schoolyard' ? 256 : 128

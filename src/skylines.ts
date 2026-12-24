@@ -6,7 +6,7 @@ type Pixel = [number, number]
 
 // Use the same pixel scale as the older outdoor sets. Draw landmarks in
 // local coordinates so their silhouettes survive the low-resolution mode.
-function painter(c: CanvasRenderingContext2D) {
+export function painter(c: CanvasRenderingContext2D) {
   function rect(color: string, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)

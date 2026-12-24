@@ -48,7 +48,7 @@ The optional Vercel function `api/radio.mjs` reads only that folder and keeps st
 - **Presets** includes three parks with push-in stair rails. Try **Warehouse 08**, **Pier Pressure** or **One with everything**. **Area 51** packs a 98 mm deep double bowl into the lab on a 30 × 20 grid. Four Outer corners wrap around offset decks for an S-turn between the two pockets. **One with everything** uses all 14 piece types on a 22 × 15 board at Air Temple. Wrecking Yard includes Punji Sticks and Broken Pavement. Undo restores the previous park after creating, opening or loading a layout.
 - **Save** (Ctrl/Cmd+S) downloads a `.sk8.json` file. **Open** (Ctrl/Cmd+O) restores a project, including the `park.sk8.json` inside a print kit. The editor also saves a working copy in this browser. Files stay on your device.
 - Drag a piece from the shelf, or choose it and click an open spot. Drag a placed piece to move it. Red previews indicate collisions or overhang outside the grid. Adjust height in 7 mm steps. Use **Bowl corner** for an inside bend and **Outer corner** to swing around the outside of a raised deck. Match length, height and coping to the straight quarter pipes on either side. The two low edges of an Outer corner meet the flat floor.
-- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The scene menu opens on Warehouse by default. Skate inside the Area 51 lab or head above the clouds at Air Temple. Pick Schoolyard, Boardwalk, Red Rock or [Sloppy Puppy Slugs](#sloppy-puppy-slugs) for a different view. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
+- Drag the background to orbit, right-drag to pan, scroll or pinch to zoom. The scene menu opens on Warehouse by default. Skate inside the Area 51 lab, head above the clouds at Air Temple or dodge a meteor in [Extinction Event](src/extinction.ts). Pick Schoolyard, Boardwalk, Red Rock or [Sloppy Puppy Slugs](#sloppy-puppy-slugs) for a different view. The same menu toggles pixel rendering and the 96 mm scale deck. The reference board hides if it cannot find three adjacent empty cells.
 - Keys 1, 2 and 3 switch Orbit, Fly and Top. In Fly, drag to look, use WASD to travel, Q/E to descend or climb and Shift for speed. Orbit and Fly stay above the deck and surrounding ground. The free camera can still pass through ramps and props.
 - Choose **Demo** or press **4** for a looping cinematic preview. The camera sweeps over the whole park and tracks individual obstacles, dipping to black between shots. Move the pointer to reveal the controls. Click the picture, press **Esc** or press **4** again to return to your previous view. The radio keeps its current playback state.
 - F frames the park. R rotates. D starts a copy. Arrow keys nudge. Delete removes the selection. G toggles the grid. Escape cancels placement. Use Ctrl/Cmd+Z to undo and Shift+Ctrl/Cmd+Z to redo.
@@ -95,7 +95,11 @@ All dimensions are millimetres. The target interface follows the [Gridfinity com
 - `src/solid.ts` builds closed solids with Manifold WASM. `print-plan.ts` tiles the floor and groups identical parts. `build-plan.ts` compares parts and reads older kits. `print.worker.ts` runs `kit.ts` generation and ZIP compression off the UI thread.
 - `tests/` checks binary STL geometry, profile continuity, placement, project round trips and print coverage.
 
-The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. Six worlds are drawn in code. The seventh is a pre-rendered panorama.
+The project uses React, Vite, Three.js, Manifold, fflate, Lucide and locally bundled open fonts. Seven worlds are drawn in code. Sloppy Puppy Slugs uses a pre-rendered panorama.
+
+### Extinction Event
+
+Choose **Scene → Extinction Event** and orbit low to see a T. rex and Triceratops facing off beneath an erupting volcano. Follow the river past the waterfalls to find Stegosaurus, Ankylosaurus, pterodactyls, Archaeopteryx and a pair of long-necked sauropods. [The scene code](src/extinction.ts) draws the 360° panorama locally with Canvas paths and seeded variations. The scenery and three-toed tracks stay out of print files.
 
 ### Sloppy Puppy Slugs
 
