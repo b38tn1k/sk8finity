@@ -246,11 +246,16 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
           <button
             className="secondary"
             onClick={() => run(true)}
-            title="Download a 1×1 tile and test baseplate"
+            title={
+              rails
+                ? 'Download both Gridfinity and stair rail tests'
+                : 'Download a 1×1 tile and test baseplate'
+            }
           >
             <Download /> Fit test
           </button>
         </div>
+        {rails > 0 && <p>Fit test includes mini stairs and a push-in rail alongside the tile and socket.</p>}
         {!single && (
           <>
             <label className="formrow">

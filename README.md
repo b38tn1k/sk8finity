@@ -62,6 +62,8 @@ Choose a printer or enter a custom width and depth in millimetres. The edge allo
 
 **Fit test** downloads a 1×1 tile and a matching baseplate. Print them at 100% scale. Standard keeps the original 0.25 mm clearance per side at the straight wall of the foot. Try Snug (0.15 mm) for a wobbly tile or Loose (0.40 mm) if it sticks. Advanced print settings allow 0.15–0.45 mm in 0.05 mm steps. Reuse the same test socket. Only the feet change.
 
+When the print list includes a new push-in handrail, **Fit test** adds one miniature staircase and a three-post rail. The ZIP includes both tests on one 3MF plate if they fit your bed. Disable any objects you’ve already printed, or use the individual STLs. A grind rail, plain stairs or a reused handrail won’t add the stair test. The samples stay separate from your kit inventory.
+
 **Advanced print settings** let you cap panels at 1–10 cells per side, set margins and combine tiles separately for each layer. The planner compares several floor layouts, keeping the lowest panel count. It scores seam length and penalises joins that cross the first four cells of a ramp exit. Disable **Keep seams away from ramps** to compare by panel count and seam length alone.
 
 **Update a previous build** compares your current park with the last kit exported in this browser, a kit ZIP or its `manifest.json`. Choose a kit you actually printed. A saved park JSON also works, assuming the current printer, fit and panel settings. Comparisons run locally. Moving, rotating or recolouring an obstacle keeps it reusable. If you need three rails and already have two, the update contains one rail marked `qty1`.

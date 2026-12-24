@@ -122,6 +122,43 @@ test('fit test and individual exports use the same tile and socket as the full k
   assert.equal(Object.keys(sample).filter((n) => n.endsWith('.stl')).length, 2)
 })
 
+test('fit tests pack one mini handrail with the grid pair when a new stair rail is needed', () => {
+  const stairs = create('stairs', 0, 0, 0, { handrail: true })
+  const layout = park(stairs, create('stairs', 4, 0, 0, { handrail: true }))
+  const job = {
+    park: layout,
+    test: true,
+    options: { ...options, bed: 176, margin: 2, clearance: fits.Loose },
+  }
+  const result = makeKit(api, job)
+  assert.ok(!('manifest' in result))
+  const files = unzipSync(result.data)
+  const mini = create('stairs', 0, 0, 0, { length: 2, width: 1, steps: 2, height: 28, handrail: true })
+  assert.deepEqual(files['rail-fit-stairs.stl'], generate(api, mini, false, fits.Loose))
+  assert.deepEqual(files['rail-fit-handrail.stl'], generate(api, mini, false, fits.Loose, 'handrail'))
+  const xml = strFromU8(unzipSync(files['fit-test.3mf'])['3D/3dmodel.model'])
+  assert.equal(xml.match(/<item /g)?.length, 4)
+  for (const name of ['sk8finity-fit-0.40mm-tile', 'baseplate-1x1', 'rail-fit-stairs', 'rail-fit-handrail']) {
+    assert.ok(files[name + '.stl'])
+    assert.ok(xml.includes('name="' + name + '"'))
+  }
+  const tiny = unzipSync(makeKit(api, { ...job, options: { ...options, bed: 60 } }).data)
+  assert.ok(!tiny['fit-test.3mf'])
+  assert.equal(Object.keys(tiny).filter((n) => n.endsWith('.stl')).length, 4)
+})
+
+test('rail fit follows the selected part and excludes reused handrails and standalone grind rails', () => {
+  const stairs = create('stairs', 0, 0, 0, { handrail: true })
+  const grind = create('rail', 4)
+  const layout = park(stairs, grind)
+  const sample = (selected?: string, previous?: typeof layout) =>
+    unzipSync(makeKit(api, { park: layout, test: true, options: { ...options, selected }, previous }).data)
+  assert.ok(sample(stairs.id)['rail-fit-handrail.stl'])
+  assert.ok(!sample(grind.id)['rail-fit-handrail.stl'])
+  assert.ok(!sample(undefined, park(stairs))['rail-fit-handrail.stl'])
+  assert.ok(sample(undefined, park({ ...stairs, handrail: false }))['rail-fit-handrail.stl'])
+})
+
 test('both generations of older print lists and plain park JSON can be compared locally', async () => {
   for (const csv of [
     'map_id,file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\n1,quarter-4x4-84mm-coping-qty2.stl,2,0 0 0 | 8 0 180',

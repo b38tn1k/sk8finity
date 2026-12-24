@@ -27,10 +27,11 @@ function mesh(bytes: Uint8Array) {
     '</triangles></mesh>'
   )
 }
-export function threeMF(items: Placement[], models: Uint8Array[], margin: number) {
-  const objects = [...new Set(items.map((p) => p.index))].map(
-    (i) => `<object id="${i + 1}" type="model">${mesh(models[i])}</object>`,
-  )
+export function threeMF(items: Placement[], models: Uint8Array[], margin: number, names: string[] = []) {
+  const objects = [...new Set(items.map((p) => p.index))].map((i) => {
+    const name = names[i] ? ` name="${names[i].replace(/[^\w .-]/g, '')}"` : ''
+    return `<object id="${i + 1}" type="model"${name}>${mesh(models[i])}</object>`
+  })
   const build = items.map(({ index, x, y, w, rotate }) => {
     const basis = rotate ? '0 1 0 -1 0 0' : '1 0 0 0 1 0'
     return `<item objectid="${index + 1}" transform="${basis} 0 0 1 ${margin + x + (rotate ? w : 0)} ${margin + y} 0"/>`

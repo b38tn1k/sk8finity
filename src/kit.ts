@@ -5,7 +5,7 @@ import { pack } from './print-beds'
 import { threeMF } from './three-mf'
 import { assembly, stlName, filename, type Part, type PlanOptions } from './print-plan'
 import { buildPlan, quantity, type Previous } from './build-plan'
-import { create, type Park } from './model'
+import { create, type Park, type Piece } from './model'
 import { fits } from './printers'
 
 export type PrintJob = { park: Park; options: PlanOptions; previous?: Previous; test?: boolean }
@@ -16,23 +16,54 @@ const handrailNotes = [
   'Tabs seat up to 10 mm deep. Allowance is 0.2 mm per side with extra lengthwise room on inner posts. If tight, lightly file the tabs.',
 ].join('\n')
 
-function fitKit(api: ManifoldToplevel, clearance: number) {
+function fitKit(api: ManifoldToplevel, options: PlanOptions, withHandrail: boolean) {
+  const { clearance = fits.Standard, bed, depth = bed, margin = 0 } = options
   const tile = create('flat', 0, 0, 0, { length: 1, width: 1 })
   const name = 'sk8finity-fit-' + clearance.toFixed(2) + 'mm'
-  const data = zipSync({
-    [name + '-tile.stl']: generate(api, tile, false, clearance),
-    'baseplate-1x1.stl': generate(api, tile, true),
-    'README.txt': strToU8(
-      [
-        'sk8finity • Fit test at ' + clearance.toFixed(2) + ' mm per side',
-        'Print one of each at 100% scale, feet down and socket up, supports off.',
-        'Use the same material and slicer settings as the park. Try your own baseplate too.',
-        'Aim for a tile that seats flat and lifts out by hand. Increase clearance if it binds.',
-        'If it rattles, decrease clearance. Only the foot changes, so reuse the test baseplate.',
-      ].join('\n'),
-    ),
-  })
-  return { name: name + '.zip', data }
+  const samples: Part[] = []
+  function add(name: string, piece: Piece, plate = false, accessory?: 'handrail') {
+    samples.push({ name, piece, plate, accessory, count: 1, locations: [] })
+  }
+  add(name + '-tile', tile)
+  add('baseplate-1x1', tile, true)
+  if (withHandrail) {
+    // Two treads exercise both socket depths and the extra clearance on an inner post.
+    const mini = create('stairs', 0, 0, 0, { length: 2, width: 1, height: 28, steps: 2, handrail: true })
+    add('rail-fit-stairs', mini)
+    add('rail-fit-handrail', mini, false, 'handrail')
+  }
+  const files: Record<string, Uint8Array> = {}
+  const models = samples.map((p) => generate(api, p.piece, p.plate, clearance, p.accessory))
+  samples.forEach((p, i) => (files[p.name + '.stl'] = models[i]))
+  const [plate] = pack(samples, bed, depth)
+  // The packer can skip oversized parts. Never supply an incomplete test plate.
+  if ((withHandrail || options.threeMF) && plate?.length === samples.length) {
+    const dx = (bed - Math.max(...plate.map((p) => p.x + p.w))) / 2
+    const dy = (depth - Math.max(...plate.map((p) => p.y + p.h))) / 2
+    files['fit-test.3mf'] = threeMF(
+      plate.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })),
+      models,
+      margin,
+      samples.map((p) => p.name),
+    )
+  }
+  files['README.txt'] = strToU8(
+    [
+      'sk8finity • Fit test at ' + clearance.toFixed(2) + ' mm per side',
+      files['fit-test.3mf'] &&
+        'Use the arranged 3MF or the individual STLs. Disable any objects you already printed.',
+      'Print one of each at 100% scale, feet down and socket up, supports off.',
+      'Use the same material and slicer settings as the park. Try your own baseplate too.',
+      'Aim for a tile that seats flat and lifts out by hand. Increase clearance if it binds.',
+      'If it rattles, decrease clearance. Only the foot changes, so reuse the test baseplate.',
+      withHandrail &&
+        'The miniature stairs and three-post handrail check the push fit. Gridfinity clearance only changes the feet.',
+      withHandrail && handrailNotes,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  )
+  return { name: name + (withHandrail ? '-with-handrail' : '') + '.zip', data: zipSync(files) }
 }
 
 function list(parts: Part[], offset = 0, reuse = false) {
@@ -56,8 +87,8 @@ function list(parts: Part[], offset = 0, reuse = false) {
 export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text: string) => {}) {
   const { park, options, previous } = job
   const clearance = options.clearance ?? fits.Standard
-  if (job.test) return fitKit(api, clearance)
   const { manifest, needed, reused, spare } = buildPlan(park, options, previous)
+  if (job.test) return fitKit(api, options, needed.some((p) => p.accessory === 'handrail'))
   if (!manifest.parts.length && (!previous || options.selected)) throw Error('Choose a part to print.')
   const files: Record<string, Uint8Array> = {}
   for (const [i, p] of needed.entries()) {
