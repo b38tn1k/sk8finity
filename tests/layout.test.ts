@@ -98,7 +98,7 @@ test('Area 51 has a single continuous bowl around four outer corners', () => {
   // Walk clockwise. Each exit must match the next entry from deck to toe,
   // including the final join back to the first quarter pipe.
   const rim = park.pieces.filter((p) => p.kind !== 'platform').map((p) => {
-    assert.ok(p.coping)
+    assert.equal(p.coping, false)
     const { length: l, width: w } = p
     const point = (x: number, y: number) => {
       for (let i = 0; i < p.turn; i++) [x, y] = [(i % 2 ? l : w) - y, x]
@@ -139,8 +139,8 @@ test('One with everything places every model and fits a 220 mm printer', () => {
   assert.deepEqual(
     corners.map((p) => [p.name, p.count]),
     [
-      ['corner-3x3-63mm-coping', 1],
-      ['outer-3x3-63mm-coping', 2],
+      ['corner-3x3-63mm-smooth', 1],
+      ['outer-3x3-63mm-smooth', 2],
     ],
   )
 })

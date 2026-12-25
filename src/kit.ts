@@ -5,7 +5,7 @@ import { pack } from './print-beds'
 import { threeMF } from './three-mf'
 import { assembly, stlName, filename, type Part, type PlanOptions } from './print-plan'
 import { buildPlan, quantity, type Previous } from './build-plan'
-import { create, type Park, type Piece } from './model'
+import { create, parkJSON, type Park, type Piece } from './model'
 import { fits } from './printers'
 
 export type PrintJob = { park: Park; options: PlanOptions; previous?: Previous; test?: boolean }
@@ -116,7 +116,7 @@ export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text:
     })
   }
   files['assembly.svg'] = strToU8(assembly(park, [...needed, ...reused], needed.length))
-  files['park.sk8.json'] = strToU8(JSON.stringify(park, null, 2))
+  files['park.sk8.json'] = strToU8(parkJSON(park))
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
   files['print-list.csv'] = list(needed)
   if (previous) files['reuse-list.csv'] = list(reused, needed.length, true)

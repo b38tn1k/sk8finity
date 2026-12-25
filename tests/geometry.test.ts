@@ -4,7 +4,7 @@ import Module from 'manifold-3d'
 import { create, dims, profile, isCorner, kinds, limit, minLength, type Piece } from '../src/model'
 import { generate } from '../src/solid'
 import { clearances } from '../src/printers'
-import { railSections } from '../src/sections'
+import { copingSection, railSections } from '../src/sections'
 import { stairRail } from '../src/handrail'
 
 const m = await Module()
@@ -71,7 +71,7 @@ function inspect(piece: Piece, plate = false, clearance?: number, accessory?: 'h
     ? stairRail(piece).size
     : plate
       ? [piece.length * 42, piece.width * 42, 4.85]
-      : [...dims(piece), 9 + piece.height + (piece.coping ? 3 : 0)]
+      : [...dims(piece), 9 + piece.height + (piece.coping ? 0.2 : 0)]
   high.forEach((n, i) => assert.ok(Math.abs(n - expected[i]) < 0.002, n + ' vs ' + expected[i]))
   const vertices = piece.handrail ? Array.from(ids.keys(), (s) => s.split('/').map(Number)) : []
   return { volume: volume / 6, vertices }
@@ -223,19 +223,43 @@ test('every rail length and height forms a closed solid with self-supporting fac
     }
 })
 
+test('the reference board clears the transition at every supported length and rise', () => {
+  // The board in meshes.ts has a 52 mm wheelbase, 7 mm wheels and a 96 mm deck.
+  // At mid-transition both axles lie on a circle one wheel radius inside the
+  // riding surface. The underside of the kicked nose sits above their chord.
+  const noseLift = 8.8 - 2.2 - 3.5 + (48 - 32) * 0.36
+  for (let length = 2; length <= 10; length++) {
+    const piece = create('quarter', 0, 0, 0, { length })
+    assert.equal(piece.coping, false)
+    for (let height = 7; height <= limit(piece); height += 7) {
+      const points = profile({ ...piece, height })
+      const [toe] = points.at(-2)!
+      const [x, z] = points[Math.floor(points.length / 2)]
+      // The circle is tangent to the floor, with centre directly above the toe.
+      const radius = ((toe - x) ** 2 + z ** 2) / (2 * z)
+      const axleDistance = Math.sqrt((radius - 3.5) ** 2 - 26 ** 2)
+      assert.ok(radius - Math.hypot(48, axleDistance - noseLift) > (length === 2 ? 1 : 2))
+      assert.ok(points.every(([, y]) => y <= height))
+      assert.ok(points[2][1] < height && points[2][0] > points[1][0])
+    }
+  }
+})
+
 test('straight and curved coping stay printable at minimum and maximum rise', () => {
+  assert.ok(copingSection.every(([x, z]) => x < 0 && z <= 0.2))
   for (const kind of ['quarter', 'corner', 'outer'] as const)
     for (const length of [2, 5, 10]) {
       const p = create(kind, 0, 0, 0, { length, width: isCorner(kind) ? length : 1 })
-      for (const height of [7, limit(p)]) inspect({ ...p, height })
+      for (const height of [7, limit(p)]) inspect({ ...p, height, coping: true })
     }
 })
 
-test('both joining edges of the outer corner STL match the quarter pipe, with or without coping', () => {
+test('both joining edges of each corner STL match the quarter pipe, with or without coping', () => {
   // Compare exposed transition and lip vertices to a micron. Ignore the
   // vertical side walls, which may have extra triangulation vertices.
   function edge(piece: Piece, axis: number) {
     const data = new DataView(generate(m, piece).buffer)
+    const join = piece.kind === 'corner' ? dims(piece)[axis] : 0
     const points = new Set<string>()
     for (let i = 84; i < data.byteLength; i += 50) {
       if (Math.abs(data.getFloat32(i, true)) === 1 || Math.abs(data.getFloat32(i + 4, true)) === 1) continue
@@ -243,7 +267,7 @@ test('both joining edges of the outer corner STL match the quarter pipe, with or
         const x = data.getFloat32(j + (1 - axis) * 4, true),
           y = data.getFloat32(j + axis * 4, true),
           z = data.getFloat32(j + 8, true)
-        if (Math.abs(y) < 0.0001 && z >= 9) points.add(x.toFixed(3) + ',' + z.toFixed(3))
+        if (Math.abs(y - join) < 0.0001 && z >= 9) points.add(x.toFixed(3) + ',' + z.toFixed(3))
       }
     }
     return points
@@ -252,6 +276,7 @@ test('both joining edges of the outer corner STL match the quarter pipe, with or
     const dims = { length: 3, width: 3, height: 63, coping }
     const straight = edge(create('quarter', 0, 0, 0, dims), 1)
     assert.ok(straight.size >= 51)
-    for (const axis of [0, 1]) assert.deepEqual(edge(create('outer', 0, 0, 0, dims), axis), straight)
+    for (const kind of ['outer', 'corner'] as const)
+      for (const axis of [0, 1]) assert.deepEqual(edge(create(kind, 0, 0, 0, dims), axis), straight)
   }
 })

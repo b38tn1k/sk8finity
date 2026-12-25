@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import Module from 'manifold-3d'
-import { blank, create, mini, type Piece } from '../src/model'
+import { blank, create, mini, parkJSON, parsePark, type Piece } from '../src/model'
 import { buildPlan, quantity, readPrevious } from '../src/build-plan'
 import { makeKit } from '../src/kit'
 import { assembly, printPlan, stlName } from '../src/print-plan'
@@ -54,7 +54,7 @@ test('changing fit, coping, stairs or height reprints just the affected pieces',
   const opts = { ...options, plates: true }
   const original = park(create('quarter'), create('stairs', 4))
   const previous = buildPlan(original, opts).manifest
-  for (const tweak of [{ coping: false }, { height: 77 }]) {
+  for (const tweak of [{ coping: true }, { height: 77 }]) {
     const next = buildPlan(park(create('quarter', 0, 0, 0, tweak), create('stairs', 4)), opts, previous)
     assert.equal(next.needed.length, 1)
     assert.equal(next.needed[0].piece.kind, 'quarter')
@@ -91,10 +91,10 @@ test('kit → update → layout reuses actual quantities and packs only the diff
   const files = unzipSync(update.data)
   assert.deepEqual(
     Object.keys(files).filter((n) => n.endsWith('.stl')),
-    ['quarter-4x4-84mm-coping-qty1.stl'],
+    ['quarter-4x4-84mm-smooth-qty1.stl'],
   )
   assert.match(strFromU8(files['print-list.csv']), /\n1,.*-qty1.stl,1,8 0 180$/)
-  assert.match(strFromU8(files['reuse-list.csv']), /\n2,quarter-4x4-84mm-coping,1,0 0 0$/)
+  assert.match(strFromU8(files['reuse-list.csv']), /\n2,quarter-4x4-84mm-smooth,1,0 0 0$/)
   assert.match(strFromU8(files['assembly.svg']), /#d4d4db/)
   const model = unzipSync(files['beds/bed-001.3mf'])
   assert.equal(strFromU8(model['3D/3dmodel.model']).match(/<item /g)?.length, 1)
@@ -107,7 +107,9 @@ test('kit → update → layout reuses actual quantities and packs only the diff
   assert.equal(Object.keys(map).filter((n) => /\.(stl|3mf)$/.test(n)).length, 0)
   assert.equal(JSON.parse(strFromU8(map['manifest.json'])).parts[0].count, 2)
   assert.match(strFromU8(map['README.txt']), /No new parts/)
-  assert.deepEqual(JSON.parse(strFromU8(map['park.sk8.json'])), pair)
+  assert.deepEqual(parsePark(JSON.parse(strFromU8(map['park.sk8.json']))), pair)
+  const saved = await readPrevious(new File([map['park.sk8.json']], 'park.sk8.json'))
+  assert.equal(quantity(buildPlan(pair, options, saved).needed), 0)
 })
 
 test('fit test and individual exports use the same tile and socket as the full kit', () => {
@@ -163,11 +165,19 @@ test('both generations of older print lists and plain park JSON can be compared 
   for (const csv of [
     'map_id,file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\n1,quarter-4x4-84mm-coping-qty2.stl,2,0 0 0 | 8 0 180',
     'file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\nquarter-4x4-84mm-coping.stl,2,0 0 0 | 8 0 180',
+    'file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\nquarter-4x4-84mm.stl,2,0 0 0 | 8 0 180',
   ]) {
     const baseline = await readPrevious(asZip(zipSync({ 'print-list.csv': strToU8(csv) })))
-    assert.equal(quantity(buildPlan(mini(), options, baseline).reused), 2)
+    const plan = buildPlan(mini(), options, baseline)
+    assert.equal(quantity(plan.reused), 0)
+    assert.equal(quantity(plan.spare), 2)
+    assert.equal(quantity(plan.needed), 2)
   }
-  const previous = await readPrevious(new File([JSON.stringify(mini())], 'mini.sk8.json'))
+  const old = mini()
+  old.pieces[0].coping = true
+  const legacy = await readPrevious(new File([JSON.stringify(old)], 'old.sk8.json'))
+  assert.equal(quantity(buildPlan(old, options, legacy).needed), 2)
+  const previous = await readPrevious(new File([parkJSON(mini())], 'mini.sk8.json'))
   assert.equal(quantity(buildPlan(mini(), { ...options, clearance: fits.Loose }, previous).reused), 2)
   for (const bad of [
     '{}',

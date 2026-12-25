@@ -61,6 +61,7 @@ import {
   starter,
   restorePark,
   parsePark,
+  parkJSON,
   names,
   palette,
   kinds,
@@ -190,7 +191,7 @@ function App() {
     timer.current = window.setTimeout(() => setHint(''), 2400)
   }
   function savePark() {
-    save(filename(park.name) + '.sk8.json', JSON.stringify(park, null, 2))
+    save(filename(park.name) + '.sk8.json', parkJSON(park))
     toast('Downloaded ' + filename(park.name) + '.sk8.json')
   }
   function setup(which: 'new' | 'project' | 'presets') {
@@ -906,7 +907,7 @@ function App() {
               )}
               {hasCoping(p.kind) && (
                 <label className="switch">
-                  Coping{' '}
+                  Coping (+0.2 mm)
                   <input
                     type="checkbox"
                     checked={p.coping}

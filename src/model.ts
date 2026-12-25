@@ -54,6 +54,9 @@ export type Piece = {
   color: number
 }
 export type Park = { version: 1; name: string; cols: number; rows: number; sky: Sky; pieces: Piece[] }
+// Record the ramp shape for later print comparisons. Opening a park for
+// editing always uses the current geometry.
+export const parkJSON = (park: Park) => JSON.stringify({ ...park, rampProfile: 'smooth' }, null, 2)
 export type Mode = 'orbit' | 'fly' | 'top'
 const defaults: Record<Kind, number[]> = {
   quarter: [4, 4, 84, 0],
@@ -86,7 +89,7 @@ export function create(kind: Kind, x = 0, y = 0, turn = 0, changes: Partial<Piec
     height,
     color,
     steps: 4,
-    coping: hasCoping(kind),
+    coping: false,
     ...changes,
   }
 }
@@ -186,13 +189,18 @@ export function mini(): Park {
 // Presets get fresh IDs on every load. Match the actual design when
 // migrating its default scene so edits and existing IDs survive the upgrade.
 function matchesLayout(park: Park, preset: Park) {
+  // The original demo and Roswell preset shipped with all coping enabled.
+  const originalRim = park.pieces.every((p) => p.coping === hasCoping(p.kind))
   return (
     park.name === preset.name &&
     park.cols === preset.cols &&
     park.rows === preset.rows &&
     park.pieces.length === preset.pieces.length &&
     park.pieces.every((piece, i) =>
-      Object.entries(piece).every(([key, value]) => key === 'id' || value === preset.pieces[i][key as keyof Piece]),
+      Object.entries(piece).every(
+        ([key, value]) =>
+          key === 'id' || (key === 'coping' && originalRim) || value === preset.pieces[i][key as keyof Piece],
+      ),
     )
   )
 }
@@ -283,7 +291,7 @@ export function area51(): Park {
     create('quarter', x, y, turn, { ...bend, width, color: 2 })
   const deck = { length: 3, width: 4, height: bend.height }
 
-  // Follow the coping up the west wall and across the north pockets.
+  // Follow the rim up the west wall and across the north pockets.
   // The unequal pocket widths offset the two decks by two cells.
   const half = [
     pipe(0, 4, 0, 4),
@@ -327,13 +335,30 @@ export type Point = [number, number]
 export function profile(p: Piece, N = 48): Point[] {
   const [l] = dims(p),
     h = p.height
-  const deck = Math.min(42, l / 4),
-    run = l - 2 * deck
+  const deck = Math.min(42, l / 4)
   if (hasCoping(p.kind)) {
+    // A short, near-vertical transition can catch the nose even with no coping.
+    // Aim for a 100 mm riding radius. Keep 6 mm of flat at the toe when
+    // possible. Even the shortest pieces need room for the deck strip.
+    const crest = 2
+    const target = Math.max(100 + crest, h)
+    const minDeck = 3.5
+    const minToe = 0.5
+    const run = clamp(Math.sqrt(h * (2 * target - h)), l - 2 * deck, l - minDeck - minToe)
+    const start = clamp(l - run - 6, minDeck, deck)
+    // Two tangent arcs turn through the same angle in opposite directions.
+    // Their radii sum to the radius for the full rise and horizontal run.
+    const radius = (run * run + h * h) / (2 * h) - crest
+    const angle = 2 * Math.atan(h / run)
+    const steps = Math.ceil((angle * 16) / Math.PI)
     const points: Point[] = [[0, h]]
+    for (let i = 0; i < steps; i++) {
+      const a = (i * angle) / steps
+      points.push([start + crest * Math.sin(a), h - crest * (1 - Math.cos(a))])
+    }
     for (let i = 0; i <= N; i++) {
-      const a = (i * Math.PI) / (2 * N)
-      points.push([deck + run * (1 - Math.cos(a)), h * (1 - Math.sin(a))])
+      const a = ((N - i) * angle) / N
+      points.push([start + run - radius * Math.sin(a), radius * (1 - Math.cos(a))])
     }
     points.push([l, 0])
     return points

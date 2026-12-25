@@ -11,9 +11,16 @@ function arc(radius: number, z: number, start: number) {
   return points
 }
 
-// Keep the 6 mm round lip above the deck. Below the round edge, a sloping
-// return runs back into the transition instead of curling under the pipe.
-export const copingSection: Point[] = [[-3, -5], [0, -5], ...arc(3, 0, -4)]
+// A low, bevelled strip set entirely behind the roll-over. Sink the base
+// into the deck for a solid union without projecting into the riding line.
+export const copingSection: Point[] = [
+  [-2.4, -0.5],
+  [-0.2, -0.5],
+  [-0.2, 0],
+  [-0.6, 0.2],
+  [-2, 0.2],
+  [-2.4, 0],
+]
 
 export function railSections(p: Piece) {
   const [l, w] = dims(p)

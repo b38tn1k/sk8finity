@@ -81,7 +81,9 @@ For a **push-in handrail**, print the stairs feet down and the rail flat on its 
 
 On even-width stairs the rail sits 8 mm off centre to keep the lower socket over a solid foot. Paired numbers on the assembly map give the stair ID first and the handrail ID second. When upgrading an older two-post build, use its kit ZIP or manifest for comparison so the new stairs and rail are both included.
 
-The grind rail prints in one piece. A continuous fin flares into the deck along its entire length and narrows below the rounded 8 mm crown for truck clearance. At the default 35 mm height the fin is 18 mm wide at the base and 5 mm at the neck. Quarter pipes and bowl corners share a 6 mm coping profile that slopes back into the transition. The feet flare into the deck above the socket. All these features are designed for support-free FDM printing.
+Quarter pipes and both bowl corners share a smooth transition with a rounded crest. Coping is off by default. Turning it on adds a 0.2 mm strip behind the crest, clear of the riding face. Older saves keep their coping switch setting. Reprint connected sections together so the curves line up. To find replacements, compare against the original kit ZIP, manifest or saved park in **Update a previous build**.
+
+The grind rail prints in one piece. A continuous fin flares into the deck along its entire length and narrows below the rounded 8 mm crown for truck clearance. At the default 35 mm height the fin is 18 mm wide at the base and 5 mm at the neck. The feet flare into the deck above the socket. All these features are designed for support-free FDM printing.
 
 Punji Sticks uses staggered, flat-ended studs. Broken Pavement has a jagged gap between two raised slabs. Both print as single tiles, with adjustable height from 7 to 28 mm. The warning stripes and road markings are preview graphics.
 

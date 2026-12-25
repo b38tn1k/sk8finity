@@ -7,7 +7,7 @@ import covers from '../src/assets/warehouse-covers.json'
 import { record } from '../src/radio'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, everything, parsePark, presets, restorePark, skies, starter } from '../src/model'
+import { blank, everything, hasCoping, parsePark, presets, restorePark, skies, starter } from '../src/model'
 import { printPlan } from '../src/print-plan'
 
 test('Warehouse is the default and only the old untouched autosave upgrades', () => {
@@ -133,6 +133,7 @@ test('old Roswell files retain their pieces and get the right replacement scene'
   )
   assert.ok(skies.includes('Area 51'))
   const preset = everything()
+  for (const p of preset.pieces) p.coping = hasCoping(p.kind)
   const old = { ...preset, sky: 'Roswell' }
   assert.deepEqual(parsePark(old), preset)
   assert.deepEqual(restorePark({ ...old, editorRevision: 2 }), preset)

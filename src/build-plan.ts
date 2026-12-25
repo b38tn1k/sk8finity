@@ -1,4 +1,4 @@
-import { parsePark, type Park } from './model'
+import { hasCoping, parsePark, type Park } from './model'
 import { printPlan, type Part, type PlanOptions } from './print-plan'
 import { fits, clearances } from './printers'
 
@@ -10,7 +10,7 @@ export type Manifest = {
   options?: PlanOptions
   parts: Item[]
 }
-export type Previous = Manifest | Park
+export type Previous = Manifest | (Park & { legacyRamps?: boolean })
 export const lastKitKey = 'sk8finity.last-kit.v1'
 export const quantity = (parts: Item[]) => parts.reduce((sum, part) => sum + part.count, 0)
 
@@ -34,7 +34,13 @@ export function buildPlan(park: Park, options: PlanOptions, previous?: Previous)
   const stock = new Map<string, Item>()
   if (previous && !options.selected) {
     const inventory = 'parts' in previous ? previous.parts : printPlan(previous, options)
-    for (const { name, count } of inventory) stock.set(name, { name, count })
+    const legacy = !('parts' in previous) && previous.legacyRamps
+    for (const item of inventory) {
+      // A pre-update JSON file describes the old curve even with coping off.
+      // ZIPs and manifests already carry the actual printed part names.
+      const name = legacy ? item.name.replace('-smooth', '').replace('-coping-0.2mm', '-coping') : item.name
+      stock.set(name, { name, count: item.count })
+    }
   }
   for (const part of all) {
     let used = 0
@@ -88,7 +94,11 @@ function validate(input: Manifest): Manifest {
 
 export function parsePrevious(raw: unknown): Previous {
   const input = raw as Manifest
-  return input?.format === 'sk8finity-kit' ? validate(input) : parsePark(raw)
+  if (input?.format === 'sk8finity-kit') return validate(input)
+  const park = parsePark(raw)
+  if ((raw as { rampProfile?: string }).rampProfile !== 'smooth' && park.pieces.some((p) => hasCoping(p.kind)))
+    return { ...park, legacyRamps: true }
+  return park
 }
 
 const maxEntry = 1024 * 1024

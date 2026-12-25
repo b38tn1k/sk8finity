@@ -1,4 +1,4 @@
-import { create, span, isCorner, PITCH, GAP, type Park, type Piece } from './model'
+import { create, span, hasCoping, isCorner, PITCH, GAP, type Park, type Piece } from './model'
 import { fits } from './printers'
 import { stairRail } from './handrail'
 export type Part = {
@@ -35,7 +35,8 @@ export const partName = (p: Piece, plate: boolean, clearance = fits.Standard) =>
     p.height ? p.height + 'mm' : '',
     p.kind === 'stairs' ? p.steps + 'steps' : '',
     p.handrail ? `${p.steps + 1}sockets` : '',
-    p.coping ? 'coping' : '',
+    hasCoping(p.kind) ? 'smooth' : '',
+    p.coping ? 'coping-0.2mm' : '',
     !plate && clearance !== fits.Standard ? 'fit' + clearance.toFixed(2) : '',
   ]
     .filter(Boolean)
