@@ -139,8 +139,8 @@ test('One with everything places every model and fits a 220 mm printer', () => {
   assert.deepEqual(
     corners.map((p) => [p.name, p.count]),
     [
-      ['corner-3x3-63mm-smooth', 1],
-      ['outer-3x3-63mm-smooth', 2],
+      ['corner-3x3-63mm', 1],
+      ['outer-3x3-63mm', 2],
     ],
   )
 })

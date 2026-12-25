@@ -223,25 +223,23 @@ test('every rail length and height forms a closed solid with self-supporting fac
     }
 })
 
-test('the reference board clears the transition at every supported length and rise', () => {
-  // The board in meshes.ts has a 52 mm wheelbase, 7 mm wheels and a 96 mm deck.
-  // At mid-transition both axles lie on a circle one wheel radius inside the
-  // riding surface. The underside of the kicked nose sits above their chord.
-  const noseLift = 8.8 - 2.2 - 3.5 + (48 - 32) * 0.36
-  for (let length = 2; length <= 10; length++) {
-    const piece = create('quarter', 0, 0, 0, { length })
+test('quarter pipes and corners keep the original steep rim with no raised lip by default', () => {
+  for (const kind of ['quarter', 'corner', 'outer'] as const) {
+    const piece = create(kind, 0, 0, 0, { length: 3, width: 3, height: 63 })
     assert.equal(piece.coping, false)
-    for (let height = 7; height <= limit(piece); height += 7) {
-      const points = profile({ ...piece, height })
-      const [toe] = points.at(-2)!
-      const [x, z] = points[Math.floor(points.length / 2)]
-      // The circle is tangent to the floor, with centre directly above the toe.
-      const radius = ((toe - x) ** 2 + z ** 2) / (2 * z)
-      const axleDistance = Math.sqrt((radius - 3.5) ** 2 - 26 ** 2)
-      assert.ok(radius - Math.hypot(48, axleDistance - noseLift) > (length === 2 ? 1 : 2))
-      assert.ok(points.every(([, y]) => y <= height))
-      assert.ok(points[2][1] < height && points[2][0] > points[1][0])
+    for (const samples of [22, 48]) {
+      const points = profile(piece, samples)
+      assert.deepEqual(points, profile({ ...piece, coping: true }, samples))
+      assert.deepEqual(points[1], [31.375, 63])
+      assert.equal(points.length, samples + 3)
+      const [x, z] = points[2]
+      assert.ok((63 - z) / (x - 31.375) > 25, 'the face should be nearly vertical at the deck')
+      for (const [x, z] of points.slice(1, -1)) {
+        const r = Math.hypot((94.125 - x) / 62.75, (63 - z) / 63)
+        assert.ok(Math.abs(r - 1) < 1e-10)
+      }
     }
+    inspect(piece)
   }
 })
 

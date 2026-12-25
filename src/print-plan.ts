@@ -28,15 +28,18 @@ export const filename = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'park'
-export const partName = (p: Piece, plate: boolean, clearance = fits.Standard) =>
+// Reconstruct historical names only when comparing against an old park JSON.
+// The original lip-free shape is identical to today's and can be reused.
+export type RampProfile = 'round-coping' | 'smooth' | 'classic'
+export const partName = (p: Piece, plate: boolean, clearance = fits.Standard, profile: RampProfile = 'classic') =>
   [
     plate ? 'baseplate' : p.kind,
     p.length + 'x' + p.width,
     p.height ? p.height + 'mm' : '',
     p.kind === 'stairs' ? p.steps + 'steps' : '',
     p.handrail ? `${p.steps + 1}sockets` : '',
-    hasCoping(p.kind) ? 'smooth' : '',
-    p.coping ? 'coping-0.2mm' : '',
+    profile === 'smooth' && hasCoping(p.kind) ? 'smooth' : '',
+    p.coping ? (profile === 'round-coping' ? 'coping' : 'coping-0.2mm') : '',
     !plate && clearance !== fits.Standard ? 'fit' + clearance.toFixed(2) : '',
   ]
     .filter(Boolean)
@@ -81,13 +84,13 @@ function crossingCost({ pieces, cols, rows }: Park, panels: Piece[]) {
   return cost
 }
 
-export function printPlan(park: Park, opts: PlanOptions) {
+export function printPlan(park: Park, opts: PlanOptions, profile?: RampProfile) {
   const parts: Part[] = []
   const add = (p: Piece, plate = false, accessory?: 'handrail') => {
     // A rail can be shared between stairs of different widths and foot fits.
     const name = accessory
       ? `handrail-${p.length}u-${p.height}mm-${p.steps}steps-${p.steps + 1}posts`
-      : partName(p, plate, opts.clearance)
+      : partName(p, plate, opts.clearance, profile)
     const part = parts.find((t) => t.name === name) ?? {
       piece: p,
       name,

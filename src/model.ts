@@ -56,7 +56,7 @@ export type Piece = {
 export type Park = { version: 1; name: string; cols: number; rows: number; sky: Sky; pieces: Piece[] }
 // Record the ramp shape for later print comparisons. Opening a park for
 // editing always uses the current geometry.
-export const parkJSON = (park: Park) => JSON.stringify({ ...park, rampProfile: 'smooth' }, null, 2)
+export const parkJSON = (park: Park) => JSON.stringify({ ...park, rampProfile: 'classic' }, null, 2)
 export type Mode = 'orbit' | 'fly' | 'top'
 const defaults: Record<Kind, number[]> = {
   quarter: [4, 4, 84, 0],
@@ -337,28 +337,13 @@ export function profile(p: Piece, N = 48): Point[] {
     h = p.height
   const deck = Math.min(42, l / 4)
   if (hasCoping(p.kind)) {
-    // A short, near-vertical transition can catch the nose even with no coping.
-    // Aim for a 100 mm riding radius. Keep 6 mm of flat at the toe when
-    // possible. Even the shortest pieces need room for the deck strip.
-    const crest = 2
-    const target = Math.max(100 + crest, h)
-    const minDeck = 3.5
-    const minToe = 0.5
-    const run = clamp(Math.sqrt(h * (2 * target - h)), l - 2 * deck, l - minDeck - minToe)
-    const start = clamp(l - run - 6, minDeck, deck)
-    // Two tangent arcs turn through the same angle in opposite directions.
-    // Their radii sum to the radius for the full rise and horizontal run.
-    const radius = (run * run + h * h) / (2 * h) - crest
-    const angle = 2 * Math.atan(h / run)
-    const steps = Math.ceil((angle * 16) / Math.PI)
+    // The original quarter ellipse meets the deck vertically. Keep its
+    // edge sharp for slides, independent of the optional strip on top.
+    const run = l - 2 * deck
     const points: Point[] = [[0, h]]
-    for (let i = 0; i < steps; i++) {
-      const a = (i * angle) / steps
-      points.push([start + crest * Math.sin(a), h - crest * (1 - Math.cos(a))])
-    }
     for (let i = 0; i <= N; i++) {
-      const a = ((N - i) * angle) / N
-      points.push([start + run - radius * Math.sin(a), radius * (1 - Math.cos(a))])
+      const a = (i * Math.PI) / (2 * N)
+      points.push([deck + run * (1 - Math.cos(a)), h * (1 - Math.sin(a))])
     }
     points.push([l, 0])
     return points

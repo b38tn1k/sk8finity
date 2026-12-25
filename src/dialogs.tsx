@@ -554,8 +554,8 @@ export function HelpDialog({ close }: { close: () => void }) {
       </p>
       <p>
         Use Bowl corner for an inside bend and Outer corner to wrap around a platform. Match the length,
-        height and coping to the adjoining quarter pipes. The rim is smooth by default. Coping adds a
-        0.2 mm strip on the deck.
+        height and coping to the adjoining quarter pipes. The steep rim has no lip by default. Coping adds
+        a 0.2 mm strip on the deck.
       </p>
       <h3>
         <FileBox /> Print shop

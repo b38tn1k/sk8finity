@@ -11,7 +11,7 @@ function arc(radius: number, z: number, start: number) {
   return points
 }
 
-// A low, bevelled strip set entirely behind the roll-over. Sink the base
+// A low, bevelled strip set entirely behind the deck edge. Sink the base
 // into the deck for a solid union without projecting into the riding line.
 export const copingSection: Point[] = [
   [-2.4, -0.5],
