@@ -9,6 +9,7 @@ import {
   parsePark,
   PITCH,
   presets,
+  pyramid,
   skies,
   span,
   type Park,
@@ -32,6 +33,7 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
     w = p.width
   const color = invalid ? '#ff6252' : palette[p.color]
   const rail = p.handrail && stairRail(p)
+  const hip = p.kind === 'pyramid' ? pyramid(p).run / PITCH : 0
   return (
     <g
       transform={`translate(${p.x + a / 2} ${p.y + b / 2}) rotate(${p.turn * 90}) translate(${-l / 2} ${-w / 2})`}
@@ -60,6 +62,13 @@ function PlanPiece({ p, invalid }: { p: Piece; invalid: boolean }) {
         </g>
       ) : p.kind === 'rail' ? (
         <path strokeWidth=".32" d={`M.28 ${w / 2} H${l - 0.28}`} />
+      ) : p.kind === 'pyramid' ? (
+        <>
+          {[0, 90, 180, 270].map((angle) => (
+            <path key={angle} transform={`rotate(${angle} ${l / 2} ${w / 2})`} d={`M.13 .13 L${hip} ${hip}`} />
+          ))}
+          <rect x={hip} y={hip} width={l - 2 * hip} height={w - 2 * hip} fill={color} fillOpacity=".55" />
+        </>
       ) : p.kind === 'funbox' ? (
         <>
           <rect x={l * 0.33} y=".15" width={l * 0.34} height={w - 0.3} fill={color} fillOpacity=".55" />

@@ -67,7 +67,7 @@ import {
   kinds,
   create,
   hasCoping,
-  isCorner,
+  isSquare,
   fits,
   span,
   clamp,
@@ -259,7 +259,7 @@ function App() {
   function edit(patch: Partial<Piece>, sliding = false) {
     if (!p) return
     let q = { ...p, ...patch }
-    if (isCorner(q.kind)) q.width = q.length
+    if (isSquare(q.kind)) q.width = q.length
     q.height = Math.min(limit(q), q.height)
     if (draft) {
       setDraft(q)
@@ -844,7 +844,7 @@ function App() {
                   value={p.length}
                   change={(length) => edit({ length })}
                 />
-                {!isCorner(p.kind) ? (
+                {!isSquare(p.kind) ? (
                   <Step
                     label="Width"
                     min={1}

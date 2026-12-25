@@ -131,7 +131,7 @@ export class ParkTour {
   ) {
     this.camera.up.copy(up)
     // Give each kind of obstacle a turn before revisiting duplicates.
-    const priority = ['rail', 'quarter', 'stairs', 'outer', 'corner', 'funbox', 'ledge']
+    const priority = ['rail', 'quarter', 'stairs', 'outer', 'corner', 'funbox', 'pyramid', 'ledge']
     const seen = new Map<string, number>()
     this.subjects = park.pieces
       .filter((p) => p.kind !== 'flat')

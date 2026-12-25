@@ -557,6 +557,10 @@ export function HelpDialog({ close }: { close: () => void }) {
         height and coping to the adjoining quarter pipes. The steep rim has no lip by default. Coping adds
         a 0.2 mm strip on the deck.
       </p>
+      <p>
+        Use the Funbox for a straight run over two ramps. The Pyramid has four banks and a flat top, so you
+        can turn across a hip and land on the next face.
+      </p>
       <h3>
         <FileBox /> Print shop
       </h3>

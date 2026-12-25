@@ -55,9 +55,10 @@ function crossingCost({ pieces, cols, rows }: Park, panels: Piece[]) {
   })
   let cost = 0
   for (const p of pieces) {
-    if (!isCorner(p.kind) && !['quarter', 'bank', 'kicker', 'stairs', 'funbox'].includes(p.kind)) continue
+    if (!isCorner(p.kind) && !['quarter', 'bank', 'kicker', 'stairs', 'funbox', 'pyramid'].includes(p.kind))
+      continue
     const [w, h] = span(p)
-    const exits = [p.turn]
+    const exits = p.kind === 'pyramid' ? [0, 1, 2, 3] : [p.turn]
     if (p.kind === 'funbox') exits.push((p.turn + 2) % 4)
     if (isCorner(p.kind)) exits.push((p.turn + 1) % 4)
     for (const exit of exits) {

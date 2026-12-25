@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import Module from 'manifold-3d'
-import { blank, create, mini, parkJSON, parsePark, type Piece } from '../src/model'
+import { blank, create, everything, mini, parkJSON, parsePark, type Piece } from '../src/model'
 import { buildPlan, quantity, readPrevious } from '../src/build-plan'
 import { makeKit } from '../src/kit'
 import { assembly, printPlan, stlName } from '../src/print-plan'
@@ -30,6 +30,16 @@ test('seam optimisation pushes floor joins away from runouts without adding pane
     assert.equal(long.locations[0][yAxis], turn >= 2 ? 2 : 4)
     if (turn >= 2) assert.equal(old.find((p) => p.piece.length === 5)!.locations[0][yAxis], 0)
   }
+})
+
+test('upgrading One with everything on an H series swaps a single floor tile for the Pyramid', () => {
+  const next = everything()
+  const before = { ...next, pieces: next.pieces.filter((p) => p.kind !== 'pyramid') }
+  const opts = { bed: 326, depth: 316, plates: true, floor: true, optimizeSeams: true }
+  const plan = buildPlan(next, opts, buildPlan(before, opts).manifest)
+  assert.deepEqual(plan.needed.map(stlName), ['pyramid-4x4-35mm-qty1.stl'])
+  assert.deepEqual(plan.spare, [{ name: 'flat-4x4', count: 1 }])
+  assert.ok(plan.reused.some((part) => part.piece.kind === 'funbox'))
 })
 
 test('stock matches physical shapes across moves, turns and colours and ignores unrelated settings', () => {

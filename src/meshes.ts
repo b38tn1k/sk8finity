@@ -12,6 +12,7 @@ import {
   palette,
   PITCH,
   profile,
+  pyramid,
   span,
   type Park,
   type Point,
@@ -219,6 +220,17 @@ export function pieceMesh(p: Piece) {
   }
   if (p.kind === 'pavement') {
     hazards(g, p, accent)
+  } else if (p.kind === 'pyramid') {
+    const { base, deck: rim } = pyramid(p)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      const bank = i % 2 ? top : side
+      bank.quad(base[i], base[j], rim[j], rim[i])
+      wall(base[i], base[j])
+    }
+    top.quad(rim[0], rim[1], rim[2], rim[3])
+    const size = (rim[1][0] - rim[0][0]) * 0.8
+    sticker(g, logo, l / 2, w / 2, h + 0.2, size, size / 4)
   } else if (isCorner(p.kind)) {
     // Start each sweep at its pole. The inner corner has the flat at
     // the pole, while the outer one has the high deck there.
@@ -444,6 +456,12 @@ export function outline(p: Piece, park: Park, color: string, ghost = false) {
     )
     mesh.renderOrder = 40
     g.add(mesh)
+  }
+  if (p.kind === 'pyramid') {
+    const { base, deck } = pyramid(p)
+    const centered = ([x, y, z]: V): V => [x - w / 2, y - d / 2, z + 0.75]
+    line([...deck, deck[0]].map(centered))
+    base.forEach((v, i) => line([centered(v), centered(deck[i])]))
   }
   const corner = isCorner(p.kind)
   const joiningSide = p.kind === 'outer' ? -1 : 1

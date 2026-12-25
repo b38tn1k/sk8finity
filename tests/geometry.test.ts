@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
-import { create, dims, profile, isCorner, kinds, limit, minLength, type Piece } from '../src/model'
+import { create, dims, profile, isSquare, kinds, limit, minLength, type Piece } from '../src/model'
 import { generate } from '../src/solid'
 import { clearances } from '../src/printers'
 import { copingSection, railSections } from '../src/sections'
@@ -73,7 +73,8 @@ function inspect(piece: Piece, plate = false, clearance?: number, accessory?: 'h
       ? [piece.length * 42, piece.width * 42, 4.85]
       : [...dims(piece), 9 + piece.height + (piece.coping ? 0.2 : 0)]
   high.forEach((n, i) => assert.ok(Math.abs(n - expected[i]) < 0.002, n + ' vs ' + expected[i]))
-  const vertices = piece.handrail ? Array.from(ids.keys(), (s) => s.split('/').map(Number)) : []
+  const vertices =
+    piece.handrail || piece.kind === 'pyramid' ? Array.from(ids.keys(), (s) => s.split('/').map(Number)) : []
   return { volume: volume / 6, vertices }
 }
 
@@ -178,7 +179,7 @@ for (const kind of kinds)
     const tiny = {
       ...p,
       length,
-      width: isCorner(kind) ? length : 1,
+      width: isSquare(kind) ? length : 1,
       height: kind === 'flat' ? 0 : 7,
       steps: 8,
       coping: false,
@@ -186,6 +187,17 @@ for (const kind of kinds)
     inspect(tiny)
     inspect({ ...p, height: limit(p), steps: 7 })
   })
+test('Pyramid banks meet the floor on all four sides and share a flat square deck', () => {
+  const p = create('pyramid')
+  assert.deepEqual([p.length, p.width, p.height], [4, 4, 35])
+  const { vertices } = inspect(p)
+  const square = (a: number, b: number, z: number) =>
+    [a, b].flatMap((x) => [a, b].map((y) => [x, y, z].join('/')))
+  const surface = vertices
+    .filter(([, , z]) => z >= 9)
+    .map((v) => v.map((n) => Math.round(n * 1000) / 1000).join('/'))
+  assert.deepEqual(new Set(surface), new Set([...square(0, 167.5, 9), ...square(53.6, 113.9, 44)]))
+})
 test('open-bottom panel exports closed walls', () => {
   inspect(create('flat', 0, 0, 0, { length: 5, width: 4 }), true)
 })
@@ -247,7 +259,7 @@ test('straight and curved coping stay printable at minimum and maximum rise', ()
   assert.ok(copingSection.every(([x, z]) => x < 0 && z <= 0.2))
   for (const kind of ['quarter', 'corner', 'outer'] as const)
     for (const length of [2, 5, 10]) {
-      const p = create(kind, 0, 0, 0, { length, width: isCorner(kind) ? length : 1 })
+      const p = create(kind, 0, 0, 0, { length, width: isSquare(kind) ? length : 1 })
       for (const height of [7, limit(p)]) inspect({ ...p, height, coping: true })
     }
 })

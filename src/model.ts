@@ -13,6 +13,7 @@ export const names = {
   rail: 'Grind rail',
   ledge: 'Grind box',
   funbox: 'Funbox',
+  pyramid: 'Pyramid',
   pad: 'Manual pad',
   platform: 'Platform',
   flat: 'Flat tile',
@@ -68,6 +69,7 @@ const defaults: Record<Kind, number[]> = {
   rail: [4, 2, 35, 1],
   ledge: [4, 2, 35, 0],
   funbox: [5, 3, 35, 0],
+  pyramid: [4, 4, 35, 2],
   pad: [4, 3, 14, 2],
   platform: [3, 3, 56, 5],
   flat: [3, 3, 0, 5],
@@ -94,6 +96,7 @@ export function create(kind: Kind, x = 0, y = 0, turn = 0, changes: Partial<Piec
   }
 }
 export const isCorner = (k: Kind) => k === 'corner' || k === 'outer'
+export const isSquare = (k: Kind) => isCorner(k) || k === 'pyramid'
 export const hasCoping = (k: Kind) => k === 'quarter' || isCorner(k)
 export const obstacle = (k: Kind) => ['ledge', 'rail', 'pad'].includes(k)
 export const span = (p: Piece) => (p.turn % 2 ? [p.width, p.length] : [p.length, p.width])
@@ -133,9 +136,11 @@ export function limit(p: Piece) {
   if (p.kind === 'pad') return 42
   if (p.kind === 'ledge') return 84
   if (p.kind === 'platform') return 168
+  if (p.kind === 'pyramid') return p.length * 14
   return Math.min(168, p.length * 28)
 }
-export const minLength = (k: Kind) => (k === 'flat' || k === 'platform' ? 1 : k === 'funbox' ? 3 : 2)
+export const minLength = (k: Kind) =>
+  k === 'flat' || k === 'platform' ? 1 : k === 'funbox' || k === 'pyramid' ? 3 : 2
 export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 export function starter(): Park {
   return {
@@ -280,6 +285,7 @@ export function everything(): Park {
       create('pavement', 5, 0),
       create('punji', 12, 0),
       create('flat', 8, 12),
+      create('pyramid', 8, 7),
     ],
   }
 }
@@ -328,6 +334,19 @@ export const presets = [
   ['Pier Pressure', pierPressure],
   ['Empty grid', blank],
 ] as const
+
+// Connect the two squares corner to corner for four equal banks and diagonal hips.
+export function pyramid(p: Piece) {
+  const [l, w] = dims(p)
+  const run = l * 0.32
+  const ring = (inset: number, z: number): [number, number, number][] => [
+    [inset, inset, z],
+    [l - inset, inset, z],
+    [l - inset, w - inset, z],
+    [inset, w - inset, z],
+  ]
+  return { run, base: ring(0, 0), deck: ring(run, p.height) }
+}
 
 // x runs from the high end towards the toe. This exact profile also drives
 // the radial bowl cutter and both the print and real-time geometries.
@@ -431,7 +450,7 @@ export function parsePark(raw: unknown): Park {
       !int(q.steps, 2, 8) ||
       !int(q.height, q.kind === 'flat' ? 0 : 7, limit(q)) ||
       q.height % 7 !== 0 ||
-      (isCorner(q.kind) && q.width !== q.length) ||
+      (isSquare(q.kind) && q.width !== q.length) ||
       !fits(park, q)
     )
       throw Error('Invalid or overlapping park pieces')
@@ -442,6 +461,9 @@ export function parsePark(raw: unknown): Park {
   }
   if (p.sky === 'Roswell') {
     const preset = everything()
+    // Original Roswell saves predate the pyramid.
+    if (!park.pieces.some((q) => q.kind === 'pyramid'))
+      preset.pieces = preset.pieces.filter((q) => q.kind !== 'pyramid')
     if (matchesLayout(park, preset)) park.sky = preset.sky
   }
   return park

@@ -115,6 +115,13 @@ test('Area 51 has a single continuous bowl around four outer corners', () => {
   })
 })
 
+test('Pyramids resize as a square and cannot load with unequal banks', () => {
+  const p = create('pyramid', 0, 0, 0, { length: 3, width: 3, height: 42 })
+  const park = { ...everything(), pieces: [p] }
+  assert.deepEqual(parsePark(park), park)
+  for (const change of [{ width: 4 }, { length: 2, width: 2, height: 7 }, { height: 49 }])
+    assert.throws(() => parsePark({ ...park, pieces: [{ ...p, ...change }] }))
+})
 test('One with everything places every model and fits a 220 mm printer', () => {
   const park = everything()
   assert.equal(park.name, 'One with everything')

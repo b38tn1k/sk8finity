@@ -134,6 +134,7 @@ test('old Roswell files retain their pieces and get the right replacement scene'
   assert.ok(skies.includes('Area 51'))
   const preset = everything()
   for (const p of preset.pieces) p.coping = hasCoping(p.kind)
+  preset.pieces = preset.pieces.filter((p) => p.kind !== 'pyramid')
   const old = { ...preset, sky: 'Roswell' }
   assert.deepEqual(parsePark(old), preset)
   assert.deepEqual(restorePark({ ...old, editorRevision: 2 }), preset)

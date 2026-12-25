@@ -3,7 +3,7 @@ import { stairRail } from './handrail'
 import { pavement, punji, studProfile } from './hazards'
 import { fits } from './printers'
 import { copingSection, railSections } from './sections'
-import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, type Piece, type Point } from './model'
+import { PITCH, FOOT, FLOOR, GAP, dims, feature, profile, pyramid, type Piece, type Point } from './model'
 
 // Loft rounded squares with corresponding arc vertices to keep both 45° bevels
 // planar, including in the corners. Dimensions use the Gridfinity v5 reference.
@@ -107,6 +107,10 @@ export function generate(
         ...transition.reverse().map(([x, z]): Point => [x, FLOOR + z]),
       ]
       parts.push(box(0, 0, base, l, w, FLOOR - base), keep(M.revolve([section], 256, 90)))
+    } else if (p.kind === 'pyramid') {
+      const { base: toes, deck } = pyramid(p)
+      const banks = keep(M.hull([...toes, ...deck]))
+      parts.push(box(0, 0, base, l, w, FLOOR - base), move(banks, 0, 0, FLOOR))
     } else if (p.kind === 'pavement') {
       const { vertices, triangles } = pavement(p, FLOOR - base)
       const deck = keep(
