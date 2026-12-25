@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from 'react'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -21,11 +29,13 @@ import {
   artists,
   asset,
   formatTime,
+  fromAlbum,
   startVisit,
   step,
   tune,
   record,
   includeExtras,
+  type Album,
   type Station,
 } from './radio'
 import './radio.css'
@@ -51,7 +61,9 @@ function newVisit() {
   return { key, ...startVisit(artist, recent ? recent.split('\n') : []) }
 }
 
-export function RadioPlayer() {
+export type RadioHandle = { playAlbum: (album: Album) => void }
+
+export function RadioPlayer({ ref }: { ref: Ref<RadioHandle> }) {
   const [visit] = useState(newVisit)
   const [station, setStation] = useState(visit.station)
   const library = useRef(record)
@@ -185,6 +197,13 @@ export function RadioPlayer() {
   function next() {
     choose(step(station, 1))
   }
+  // Keep playback in the pointer gesture, including on mobile.
+  useImperativeHandle(ref, () => ({
+    playAlbum(album) {
+      const next = fromAlbum(station, album, library.current)
+      if (next) choose(next, true)
+    },
+  }))
   // Back/forward cache restores the existing component without mounting it again.
   const returnVisit = useEffectEvent(() => {
     const { key, station, history } = newVisit()

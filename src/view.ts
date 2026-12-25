@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { spot } from './spots'
+import { posterAt } from './warehouse'
+import type { Album } from './radio'
 import { ParkTour } from './demo'
 import { constrainView, nearPlane } from './navigation'
 import { dispose, fingerboard, ground, lighting, outline, pieceMesh, place, thumbnails } from './meshes'
@@ -21,7 +23,8 @@ type Callbacks = {
   drop: (piece: Piece) => void
   cancel: () => void
   invalid: () => void
-  hover: (c: string) => void
+  hover: (album?: Album) => void
+  playAlbum: (album: Album) => void
   mode: (m: Mode) => void
 }
 export class View {
@@ -33,6 +36,7 @@ export class View {
   })
   camera = new T.PerspectiveCamera(43, 1, 1, 12000)
   private tour?: ParkTour
+  private hovered?: Album
   scene = new T.Scene()
   lights = lighting(this.scene)
   controls: OrbitControls
@@ -53,6 +57,7 @@ export class View {
     x: number
     y: number
     piece?: Piece
+    poster?: Album
     offsetX: number
     offsetY: number
     moved: boolean
@@ -82,7 +87,7 @@ export class View {
       () => {
         if (!this.drag) {
           this.clearGhost()
-          this.cb.hover('')
+          this.hover()
         }
       },
       opts,
@@ -94,6 +99,7 @@ export class View {
       (e) => {
         if (!this.tour && this.state.mode === 'fly') {
           e.preventDefault()
+          this.hover()
           this.camera.position.addScaledVector(
             this.camera.getWorldDirection(new T.Vector3()),
             -Math.sign(e.deltaY) * 24,
@@ -108,7 +114,10 @@ export class View {
     this.controls.maxDistance = 3400
     this.controls.maxPolarAngle = Math.PI * 0.487
     this.controls.zoomToCursor = true
-    this.controls.addEventListener('change', () => (this.dirty = true))
+    this.controls.addEventListener('change', () => {
+      this.hover()
+      this.dirty = true
+    })
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(host)
     window.addEventListener(
@@ -160,6 +169,7 @@ export class View {
       a = old?.park,
       b = next.park
     this.state = next
+    this.hover()
     const resize = !a || a.cols !== b.cols || a.rows !== b.rows
     if (resize || old.retro !== next.retro || old.demo !== next.demo) this.resize()
     if (resize || old.grid !== next.grid) {
@@ -223,11 +233,7 @@ export class View {
       this.movement.clear()
       this.fit()
     }
-    this.renderer.domElement.style.cursor = next.place
-      ? 'crosshair'
-      : next.mode === 'fly'
-        ? 'move'
-        : 'grab'
+    this.setCursor()
     this.dirty = true
   }
   resize() {
@@ -299,6 +305,7 @@ export class View {
     this.dirty = true
   }
   look() {
+    this.hover()
     const c = this.camera
     this.pitch = clamp(this.pitch, -1.52, 1.52)
     c.lookAt(
@@ -333,17 +340,45 @@ export class View {
     while (o && !o.userData.piece) o = o.parent
     return this.state.park.pieces.find((p) => p.id === o?.userData.piece)
   }
+  private poster(x: number, y: number) {
+    const env = this.environment
+    if (!env || !('posters' in env) || !env.root.visible || this.state.place || this.tour) return
+    return posterAt(this.ray(x, y), env.posters, this.scene)
+  }
+  private setCursor(interactive = false) {
+    this.renderer.domElement.style.cursor = this.state.place
+      ? 'crosshair'
+      : interactive
+        ? 'pointer'
+        : this.state.mode === 'fly'
+          ? 'move'
+          : 'grab'
+  }
+  private hover(album?: Album) {
+    if (this.hovered === album) return
+    this.hovered = album
+    this.cb.hover(album)
+    this.setCursor(!!album)
+  }
   down = (e: PointerEvent) => {
-    if (this.tour || e.button !== 0 || this.drag) return
+    if (this.drag) {
+      // A second finger means a camera gesture, even if the first finger stays put.
+      if (this.drag.poster) this.drag.moved = true
+      return
+    }
+    if (this.tour || e.button !== 0) return
     const { clientX: x, clientY: y } = e,
       s = this.state
-    const p = s.mode === 'fly' || s.place || e.shiftKey ? undefined : this.pick(x, y)
+    this.hover()
+    const poster = e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey ? this.poster(x, y) : undefined
+    const p = poster || s.mode === 'fly' || s.place || e.shiftKey ? undefined : this.pick(x, y)
     const point = this.point(x, y)
     this.drag = {
       x,
       y,
       id: e.pointerId,
       piece: p,
+      poster,
       offsetX: p && point ? point.x - p.x : 0,
       offsetY: p && point ? point.y - p.y : 0,
       moved: false,
@@ -360,8 +395,13 @@ export class View {
       y = e.clientY
     if (d && e.pointerId !== d.id) return
     if (d && Math.hypot(x - d.x, y - d.y) > 4) d.moved = true
+    if (!d && !this.state.place && !e.buttons && e.pointerType !== 'touch') {
+      const album = this.poster(x, y)
+      this.hover(album)
+      if (!album && this.state.mode !== 'fly') this.setCursor(!!this.pick(x, y))
+    }
     if (this.state.mode === 'fly') {
-      if (d) {
+      if (d?.moved) {
         this.yaw += (x - d.x) * 0.004
         this.pitch -= (y - d.y) * 0.004
         d.x = x
@@ -370,16 +410,8 @@ export class View {
       }
       return
     }
-    const pt = this.point(x, y),
-      park = this.state.park
-    this.cb.hover(
-      pt && pt.x >= 0 && pt.y >= 0 && pt.x < park.cols && pt.y < park.rows
-        ? Math.floor(pt.x + 1) + ', ' + Math.floor(pt.y + 1)
-        : '',
-    )
     const p = this.state.place ?? (d?.moved ? d.piece : undefined)
-    if (p && pt) this.preview(p, x, y, !!d?.piece)
-    else if (!d && !p) this.renderer.domElement.style.cursor = this.pick(x, y) ? 'pointer' : 'grab'
+    if (p) this.preview(p, x, y, !!d?.piece)
   }
   preview(p: Piece, x: number, y: number, moving = false) {
     const [w, h] = span(p),
@@ -431,7 +463,9 @@ export class View {
   up = (e: PointerEvent) => {
     const d = this.drag
     if (!d || e.pointerId !== d.id) return
-    if (this.state.mode !== 'fly') {
+    if (d.poster && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 4) {
+      if (this.poster(e.clientX, e.clientY) === d.poster) this.cb.playAlbum(d.poster)
+    } else if (this.state.mode !== 'fly') {
       if (this.state.place) {
         this.preview(this.state.place, e.clientX, e.clientY)
         this.commitDrop()

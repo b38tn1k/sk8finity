@@ -29,6 +29,7 @@ import {
   Plane,
   Hand,
   Mouse,
+  Play,
   Focus,
   Maximize,
   Minimize,
@@ -80,8 +81,8 @@ import {
 } from './model'
 import { ParkDialog, PresetsDialog } from './park-dialog'
 import { HelpDialog, PrintDialog, save } from './dialogs'
-import { RadioPlayer } from './radio-player'
-import { albumDownload } from './radio'
+import { RadioPlayer, type RadioHandle } from './radio-player'
+import { albumDownload, type Album } from './radio'
 import { filename } from './print-plan'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -164,6 +165,8 @@ function App() {
   const [board, toggleBoard] = useState(true)
   const [demo, setDemo] = useState(false)
   const hud = useRef<HTMLDivElement>(null)
+  const radio = useRef<RadioHandle>(null)
+  const [poster, hoverPoster] = useState<Album>()
   const demoButton = useRef<HTMLButtonElement>(null)
   const [focus, toggleFocus] = useState(false),
     [mobile, setMobile] = useState(false)
@@ -334,7 +337,8 @@ function App() {
         drop: (q) => actions.current.drop(q),
         cancel: () => actions.current.cancel(),
         invalid: () => actions.current.toast('Needs open cells inside the grid'),
-        hover: () => {},
+        hover: hoverPoster,
+        playAlbum: (album) => radio.current?.playAlbum(album),
         mode: (m) => actions.current.navigate(m),
       })
       view.current = v
@@ -635,7 +639,7 @@ function App() {
             >
               <Focus />
             </button>
-            <RadioPlayer />
+            <RadioPlayer ref={radio} />
             <div className="sky">
               <button
                 className="dark skybutton"
@@ -721,23 +725,30 @@ function App() {
               {park.cols * 42} × {park.rows * 42} mm
               <Settings2 />
             </button>
-            <button className="hints dark" onClick={help}>
-              {active ? (
-                <>
-                  <b>WASD</b> Move <b>Q E</b> Up/down <b>Esc</b> Exit
-                </>
-              ) : draft ? (
-                <>
-                  <Mouse /> Place <b>R</b> Rotate <b>Esc</b> Cancel
-                </>
-              ) : (
-                <>
-                  <Hand /> {mode === 'top' ? 'Drag to pan' : 'Drag to orbit'}
-                  <i />
-                  <Mouse /> Scroll to zoom
-                </>
-              )}
-            </button>
+            {poster ? (
+              <div className="hints poster-hint dark" role="status">
+                <Play fill="var(--lime)" color="var(--lime)" /> Play from {poster.album}
+                <i /> {poster.artist}
+              </div>
+            ) : (
+              <button className="hints dark" onClick={help}>
+                {active ? (
+                  <>
+                    <b>WASD</b> Move <b>Q E</b> Up/down <b>Esc</b> Exit
+                  </>
+                ) : draft ? (
+                  <>
+                    <Mouse /> Place <b>R</b> Rotate <b>Esc</b> Cancel
+                  </>
+                ) : (
+                  <>
+                    <Hand /> {mode === 'top' ? 'Drag to pan' : 'Drag to orbit'}
+                    <i />
+                    <Mouse /> Scroll to zoom
+                  </>
+                )}
+              </button>
+            )}
             {!focus && (
               <button
                 className="icon dark mobile-editor"

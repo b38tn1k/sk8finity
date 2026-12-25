@@ -359,12 +359,19 @@ header {
   justify-content: space-between;
   pointer-events: none;
 }
-.lower button {
+.lower button,
+.poster-hint {
   height: 32px;
   padding: 0 10px;
   gap: 8px;
   font: 500 11px var(--mono);
+}
+.lower button {
   pointer-events: auto;
+}
+.poster-hint {
+  display: flex;
+  align-items: center;
 }
 .lower .boardtag svg:first-child {
   color: var(--lime);

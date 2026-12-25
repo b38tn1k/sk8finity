@@ -1,6 +1,7 @@
 import tracks from './soundtrack.json'
 
 export type Song = (typeof tracks)[number]
+export type Album = Pick<Song, 'artist' | 'album'>
 export const record = tracks
 export const albumPage = 'https://github.com/b38tn1k/sk8finity/releases/tag/sk8finity-fm-vol-1-expanded'
 export const albumDownload = albumPage.replace('/tag/', '/download/') + '/sk8finity-FM-Vol-1.zip'
@@ -37,6 +38,18 @@ export function tune(
     if (current) list.unshift(current)
   }
   return { artist, shuffle, songs: list, index: current ? list.indexOf(current) : 0 }
+}
+
+// Jump within the existing queue, including bonus tracks from the same release.
+// A request outside the current artist filter opens up this session's queue.
+export function fromAlbum(station: Station, album: Album, library = record, random = Math.random) {
+  const tracks = library.filter((s) => s.artist === album.artist && s.album === album.album)
+  if (!tracks.length) return
+  const current = station.songs[station.index]
+  const choices = tracks.length > 1 ? tracks.filter((s) => s.audio !== current.audio) : tracks
+  const song = choices[Math.floor(random() * choices.length)]
+  const index = station.songs.findIndex((s) => s.audio === song.audio)
+  return index < 0 ? tune('', station.shuffle, song, random, library) : { ...station, index }
 }
 
 // Use the release links as stable IDs even when a new edition changes the MP3 filenames.

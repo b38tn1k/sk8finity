@@ -33,7 +33,7 @@ The production site counts page views through Vercel Web Analytics on sk8finity.
 
 Each visit starts paused with a freshly shuffled queue. On this device, every album track gets a turn opening the station before one repeats, with a separate rotation for each artist filter. Click the cover to browse the playlist, filter by artist, skip, seek or follow the current track to Bandcamp. Turn shuffle off for album order. The player remembers the volume and artist filter on this device.
 
-In [Warehouse](src/warehouse.ts), look for a gig poster for every distinct album cover on the release. The small sleeves ship with the editor in [one texture](src/assets/warehouse-covers.webp), so the posters also work offline.
+In [Warehouse](src/warehouse.ts), click or tap a gig poster in Orbit or Fly to play a track from that album on sk8finity FM. Tap it again for a different track when available. Picking a band outside the current filter switches this session to All artists. The small sleeves ship with the editor in [one texture](src/assets/warehouse-covers.webp), so the posters display offline.
 
 The release ZIP includes the MP3s, cover, liner notes and an offline M3U8 playlist. The separate streaming playlist uses Vercel Blob. The release tag stores the MP3s with Git LFS in `soundtrack/` so a normal checkout of `main` stays small. Music and original artwork belong to the respective artists.
 

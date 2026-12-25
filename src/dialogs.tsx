@@ -575,7 +575,8 @@ export function HelpDialog({ close }: { close: () => void }) {
         <Radio /> sk8finity FM
       </h3>
       <p>
-        Press play to start the shuffled soundtrack. Open the cover for the playlist, artist filter, volume
+        Press play to start the shuffled soundtrack. In Warehouse, click or tap a poster in Orbit or Fly
+        to play a track from that album. Open the cover for the playlist, artist filter, volume
         and Bandcamp links. Turn shuffle off for album order. Closing the player keeps the music going.
       </p>
       <h3>

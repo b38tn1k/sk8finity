@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { artists, asset, formatTime, includeExtras, record, startVisit, step, tune } from '../src/radio'
+import { artists, asset, formatTime, fromAlbum, includeExtras, record, startVisit, step, tune } from '../src/radio'
 
 test('each album track has a distinct stream, a cover, and a direct Bandcamp link for that artist', () => {
   assert.deepEqual([...artists].sort(), ['B38TN1K', 'Royal Chant', 'drunk on a bike'])
@@ -17,6 +17,37 @@ test('each album track has a distinct stream, a cover, and a direct Bandcamp lin
   assert.equal(formatTime(3.14), '0:03')
   assert.equal(formatTime(119.99), '1:59')
 })
+test('a poster selects its artist and album without rearranging the queue or repeating unnecessarily', () => {
+  for (const shuffle of [true, false]) {
+    for (const song of record) {
+      const station = tune(song.artist, shuffle, song)
+      const next = fromAlbum(station, song)!
+      const track = next.songs[next.index]
+      assert.equal(track.artist, song.artist)
+      assert.equal(track.album, song.album)
+      assert.equal(next.songs, station.songs)
+      assert.equal(next.artist, song.artist)
+      assert.equal(next.shuffle, shuffle)
+      const alternatives = station.songs.some((s) => s.album === song.album && s !== song)
+      assert.equal(track === song, !alternatives)
+    }
+  }
+})
+
+test('a poster outside the artist filter can play a matching bonus track, even with a namesake album', () => {
+  const song = record[0]
+  const other = record.find((s) => s.artist !== song.artist)!
+  const extra = { ...song, audio: 'bonus.mp3', title: 'Bonus' }
+  const library = [...record, extra, { ...other, album: song.album, audio: 'other.mp3' }]
+  const station = tune(other.artist, false, other, Math.random, library)
+  const next = fromAlbum(station, song, library, () => 0.999)!
+  assert.equal(next.songs[next.index], extra)
+  assert.equal(next.artist, '')
+  assert.equal(next.shuffle, false)
+  assert.equal(station.artist, other.artist)
+  assert.equal(fromAlbum(station, { ...song, album: 'Unknown' }, library), undefined)
+})
+
 test('each visit opens on a different track until the entire active catalogue has had a turn', () => {
   for (const artist of ['', ...artists]) {
     const eligible = record.filter((song) => !artist || song.artist === artist)

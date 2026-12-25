@@ -2,7 +2,7 @@ import * as T from 'three'
 import { canvas, random, texture } from './art'
 import covers from './assets/warehouse-covers.json'
 import type { Park } from './model'
-import { record } from './radio'
+import { record, type Album } from './radio'
 
 type C = CanvasRenderingContext2D
 function fill(c: C, color: string, x: number, y: number, w: number, h: number) {
@@ -186,7 +186,16 @@ function panel(g: T.Group, map: T.Texture, w: number, h: number) {
   return plane
 }
 
-// Use the wall dimensions so resizing the park never stretches a sleeve.
+const formats = {
+  headline: [304, 380],
+  footer: [304, 400],
+  spine: [388, 304],
+  ticket: [470, 304],
+} as const
+type Format = keyof typeof formats
+
+// Size each print by its rotated bounds. The same art stays upright on a tall
+// flyer, a landscape handbill or a ticket, even in a very narrow park.
 export function posterLayout(x: number, y: number, h: number) {
   const layout = []
   const r = random(8051)
@@ -198,15 +207,27 @@ export function posterLayout(x: number, y: number, h: number) {
     for (const bay of side ? [-2, -1, 0, 1, 2] : [-1, 1]) {
       // Pair up three of the wider bays to fit the whole FM collection.
       const pair = longWall && Math.abs(bay) === 1 && (wall < 2 || bay < 0)
-      const spacing = 1.1 // Leave room for the tilted corners.
-      const width = Math.min(h * 0.213, (pitch - h * 0.06) / (pair ? 1 + spacing : 1))
-      for (const offset of pair ? [-spacing / 2, spacing / 2] : [0]) {
+      const slot = (pitch - h * 0.056) / (pair ? 2 : 1)
+      for (const offset of pair ? [-0.5, 0.5] : [0]) {
+        const index: number = layout.length
+        const styles: Format[] = [pair ? 'headline' : 'ticket', 'footer', 'spine', 'headline']
+        const format = styles[index % styles.length]
+        const [paperWidth, paperHeight] = formats[format]
+        const tilt = (r() - 0.5) * 0.19
+        const cos = Math.cos(tilt)
+        const sin = Math.abs(Math.sin(tilt))
+        const rotatedWidth = paperWidth * cos + paperHeight * sin
+        const rotatedHeight = paperHeight * cos + paperWidth * sin
+        const size = [1, 0.79, 0.97, 0.87, 1, 0.94, 0.85][index % 7]
+        const scale = size * Math.min(slot / rotatedWidth, (h * 0.29) / rotatedHeight)
         layout.push({
           wall,
-          centerX: bay * pitch + offset * width,
-          centerZ: h * (0.164 + r() * 0.012),
-          width,
-          tilt: (r() - 0.5) * 0.15,
+          format,
+          centerX: bay * pitch + offset * slot,
+          centerZ: h * 0.165 + (r() - 0.5) * (h * 0.29 - rotatedHeight * scale),
+          width: paperWidth * scale,
+          height: paperHeight * scale,
+          tilt,
         })
       }
     }
@@ -214,32 +235,80 @@ export function posterLayout(x: number, y: number, h: number) {
   return layout
 }
 
-function flyer(sheet: HTMLImageElement, index: number) {
-  const song = record.find((song) => song.cover === covers[index])
-  const c = canvas(304, 380)
+function flyer(sheet: HTMLImageElement, index: number, format: Format, song: Album) {
+  const [w, h] = formats[format]
+  const c = canvas(w, h)
   const ink = '#191622'
   const paper = ['#ffe66e', '#fff1cc', '#ff815e', '#7ce2ce', '#ffc6d7'][index % 5]
   const r = random(78 + index * 13)
-  // Black ink, coloured stock and a full, uncropped sleeve between the type bands.
-  fill(c, '#130f1b', 16, 16, 280, 358)
-  fill(c, paper, 12, 12, 280, 358)
-  if (song) stencil(c, song.artist.toUpperCase(), 152, 61, 52, ink, 262)
-  fill(c, ink, 22, 68, 260, 260)
-  c.drawImage(sheet, (index % 4) * 256, Math.floor(index / 4) * 256, 256, 256, 24, 70, 256, 256)
-  if (song) stencil(c, song.album.toUpperCase(), 152, 358, 29, ink, 254)
+  const artist = song.artist.toUpperCase()
+  const album = song.album.toUpperCase()
+  const sleeve = (x: number, y: number) => {
+    fill(c, ink, x - 2, y - 2, 260, 260)
+    c.drawImage(sheet, (index % 4) * 256, Math.floor(index / 4) * 256, 256, 256, x, y, 256, 256)
+  }
+  fill(c, '#130f1b', 16, 16, w - 24, h - 24)
+  fill(c, paper, 12, 12, w - 24, h - 24)
+  if (format === 'headline') {
+    stencil(c, artist, 152, 61, 52, ink, 262)
+    sleeve(24, 70)
+    stencil(c, album, 152, 358, 29, ink, 254)
+  } else if (format === 'footer') {
+    fill(c, ink, 17, 17, 270, 366)
+    stencil(c, album, 152, 44, 28, paper, 232)
+    sleeve(24, 54)
+    stencil(c, artist, 152, 365, 63, paper, 256)
+    for (let i = 0; i < 26; i++) fill(c, paper, 22 + i * 10, 371 + (i % 2) * 5, 10, 5)
+  } else if (format === 'spine') {
+    sleeve(108, 24)
+    c.save()
+    c.translate(12, h / 2)
+    c.rotate(-Math.PI / 2)
+    fill(c, ink, -140, 0, 280, 62)
+    stencil(c, artist, 0, 51, 59, paper, 250)
+    stencil(c, album, 0, 86, 25, ink, 256)
+    c.restore()
+  } else {
+    sleeve(24, 24)
+    // Perforated stub with a stacked bill and a barcode.
+    for (let y = 14; y < h - 12; y += 14) fill(c, ink, 292, y, 3, 8)
+    const lines = artist === 'DRUNK ON A BIKE' ? ['DRUNK', 'ON A', 'BIKE'] : artist.split(' ')
+    const size = 148 / lines.length
+    lines.forEach((line, i) => stencil(c, line, 376, 22 + (i + 0.9) * size, size, ink, 140))
+    fill(c, ink, 306, 178, 140, 36)
+    stencil(c, album, 376, 206, 27, paper, 132)
+    for (let x = 306; x < 444; x += 4 + Math.floor(r() * 5)) fill(c, ink, x, 228, 1 + r() * 3, 46)
+  }
   // A fold, a little missing ink and two strips of old masking tape.
-  fill(c, '#260e241c', 12, 185, 280, 4)
-  fill(c, '#fff8d933', 12, 189, 280, 2)
+  fill(c, '#260e241c', 12, h / 2 - 4, w - 24, 4)
+  fill(c, '#fff8d933', 12, h / 2, w - 24, 2)
   for (let i = 0; i < 750; i++)
-    fill(c, i % 2 ? '#170f232a' : '#fff6dc40', 12 + r() * 278, 12 + r() * 356, 1 + r() * 2, 1)
+    fill(c, i % 2 ? '#170f232a' : '#fff6dc40', 12 + r() * (w - 26), 12 + r() * (h - 24), 1 + r() * 2, 1)
   for (const side of [-1, 1]) {
     c.save()
-    c.translate(152 + side * 128, 19)
+    c.translate(w / 2 + side * (w / 2 - 24), 19)
     c.rotate(side * (0.38 + r() * 0.36))
     fill(c, '#dac59dd9', -25, -7, 50, 14)
     c.restore()
   }
   return texture(c, true)
+}
+
+// Raycaster includes invisible objects. Ignore cutaway walls and their children,
+// but let any visible ramp, deck or prop in front of a poster block the click.
+export function posterAt(ray: T.Raycaster, posters: T.Mesh[], scene: T.Scene): Album | undefined {
+  if (!ray.intersectObjects(posters, false).length) return
+  const hit = ray.intersectObjects(scene.children).find(({ object }) => {
+    if (!(object instanceof T.Mesh)) return false
+    for (let node: T.Object3D | null = object; node; node = node.parent) {
+      if (!node.visible) return false
+    }
+    return true
+  })
+  if (!hit?.uv || !hit.object.userData.album) return
+  const { x, y } = hit.uv
+  if (x < 0.03 || x > 0.97 || y < 0.03 || y > 0.97) return
+  return hit.object.userData.album
 }
 
 export function warehouse(park: Park, invalidate: () => void) {
@@ -327,13 +396,18 @@ export function warehouse(park: Park, invalidate: () => void) {
     }
   }
   // One local sheet of FM covers. A late decode mustn't add meshes to a retired scene.
+  const posters: T.Mesh[] = []
   const sheet = new Image()
   const cancel = () => (sheet.onload = null)
   root.addEventListener('removed', cancel)
   sheet.onload = () => {
     root.removeEventListener('removed', cancel)
-    posterLayout(x, y, h).forEach(({ wall, centerX, centerZ, width, tilt }, index) => {
-      const poster = panel(walls[wall], flyer(sheet, index), width, width * 1.25)
+    posterLayout(x, y, h).forEach(({ wall, format, centerX, centerZ, width, height, tilt }, index) => {
+      const song = record.find((s) => s.cover === covers[index])
+      if (!song) return
+      const poster = panel(walls[wall], flyer(sheet, index, format, song), width, height)
+      poster.userData.album = { artist: song.artist, album: song.album }
+      posters.push(poster)
       poster.material.alphaTest = 0.4
       poster.position.set(centerX, -scale, centerZ - 16)
       poster.rotation.x = Math.PI / 2
@@ -375,6 +449,7 @@ export function warehouse(park: Park, invalidate: () => void) {
   root.add(roof)
   return {
     root,
+    posters,
     update(camera: T.PerspectiveCamera, fly: boolean) {
       const pos = camera.position
       if (fly) {
