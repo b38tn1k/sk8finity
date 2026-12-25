@@ -2,6 +2,9 @@ import { PerspectiveCamera, Texture, Vector3 } from 'three'
 import { readFileSync } from 'node:fs'
 import { floorZ, groundRows, skyDome, terrainScale } from '../src/horizon'
 import { chamberScale } from '../src/hangar'
+import { posterLayout } from '../src/warehouse'
+import covers from '../src/assets/warehouse-covers.json'
+import { record } from '../src/radio'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, everything, parsePark, presets, restorePark, skies, starter } from '../src/model'
@@ -21,6 +24,37 @@ test('Warehouse is the default and only the old untouched autosave upgrades', ()
   assert.deepEqual(restorePark(custom), { ...custom, sky: 'Boardwalk' })
   old.pieces[0].height = 70
   assert.deepEqual(restorePark(old), { ...old, sky: 'Boardwalk' })
+})
+
+test('Warehouse hangs each FM cover once, clear of the doors and window beams', () => {
+  assert.deepEqual(new Set(covers), new Set(record.map((s) => s.cover)))
+  assert.equal(covers.length, new Set(covers).size)
+  const sheet = readFileSync(new URL('../src/assets/warehouse-covers.webp', import.meta.url))
+  assert.equal(sheet.toString('ascii', 8, 16), 'WEBPVP8 ')
+  assert.equal(sheet.readUInt16LE(26) & 0x3fff, 4 * 256)
+  assert.equal(sheet.readUInt16LE(28) & 0x3fff, Math.ceil(covers.length / 4) * 256)
+  for (const [cols, rows] of [
+    [16, 10],
+    [4, 32],
+    [32, 4],
+    [4, 4],
+  ]) {
+    const scale = Math.max(0.68, cols / 16, rows / 12)
+    const x = cols * 21 + 172 * scale,
+      y = rows * 21 + 143 * scale,
+      h = 389 * scale
+    const layout = posterLayout(x, y, h)
+    assert.equal(layout.length, covers.length)
+    for (const { wall, centerX, centerZ, width, tilt } of layout) {
+      const pitch = 0.4 * (wall % 2 ? y : x)
+      const bay = Math.round(centerX / pitch)
+      if (wall % 2 === 0) assert.equal(Math.abs(bay), 1)
+      const dx = width * (0.5 * Math.cos(tilt) + 0.625 * Math.abs(Math.sin(tilt)))
+      const dz = width * (0.625 * Math.cos(tilt) + 0.5 * Math.abs(Math.sin(tilt)))
+      assert.ok(Math.abs(centerX - bay * pitch) + dx < pitch / 2 - 6.5 * scale)
+      assert.ok(centerZ > dz && centerZ + dz < 0.32 * h - 3 * scale)
+    }
+  }
 })
 
 test('retired cityscapes migrate without changing the park or its parts', () => {

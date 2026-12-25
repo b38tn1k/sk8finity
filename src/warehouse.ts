@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { canvas, random, texture } from './art'
+import covers from './assets/warehouse-covers.json'
 import type { Park } from './model'
+import { record } from './radio'
 
 type C = CanvasRenderingContext2D
 function fill(c: C, color: string, x: number, y: number, w: number, h: number) {
@@ -21,62 +23,6 @@ function stripe(c: C, x: number, y: number, w: number, h: number) {
   fill(c, '#f3ae42', x, y, w, h)
   c.transform(1, 0, -0.55, 1, x, y)
   for (let j = -32; j < w + h; j += 33) fill(c, '#23212c', j, 0, 15, h)
-  c.restore()
-}
-function mural(c: C, x: number, y: number, label: string, variant: number) {
-  const rng = random(x + 41)
-  c.save()
-  c.translate(x, y)
-  c.transform(1, -0.11, -0.16, 1, 0, 0)
-  const colors = variant
-    ? ['#ffaf29', '#fe5250', '#693692', '#4ce3f1']
-    : ['#efff47', '#70e110', '#009784', '#ff467d']
-  for (let i = 0; i < 96; i++) {
-    const a = rng() * Math.PI * 2,
-      s = 0.72 + rng() * 0.5
-    c.fillStyle = i % 3 ? '#17162a' : colors[3]
-    c.beginPath()
-    c.arc(Math.cos(a) * s * 158, Math.sin(a) * s * 57, 1 + rng() ** 3 * 24, 0, 7)
-    c.fill()
-  }
-  for (let i = 0; i < 22; i++)
-    fill(c, i % 2 ? '#17162a' : colors[3], rng() * 274 - 138, 14, 2 + rng() * 6, 22 + rng() * 58)
-  c.textAlign = 'center'
-  c.font = 'italic 1000 123px Arial, sans-serif'
-  c.lineJoin = 'round'
-  for (const [dy, w, color] of [
-    [7, 32, '#121222'],
-    [0, 24, colors[3]],
-    [0, 16, '#17162a'],
-  ] as const) {
-    c.lineWidth = w
-    c.strokeStyle = color
-    c.strokeText(label, 0, 42 + dy, 292)
-  }
-  const grad = c.createLinearGradient(0, -46, 0, 44)
-  grad.addColorStop(0, colors[0])
-  grad.addColorStop(0.6, colors[1])
-  grad.addColorStop(1, colors[2])
-  c.lineWidth = 4
-  c.strokeStyle = '#fff4be'
-  c.strokeText(label, 0, 42, 292)
-  c.fillStyle = grad
-  c.fillText(label, 0, 42, 292)
-  for (const [dx, dy] of [
-    [-115, -44],
-    [68, -49],
-    [98, 38],
-    [-50, 55],
-  ]) {
-    c.fillStyle = '#fff'
-    c.beginPath()
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4,
-        l = i % 2 ? 3 : 16
-      c.lineTo(dx + Math.cos(a) * l, dy + Math.sin(a) * l)
-    }
-    c.fill()
-  }
   c.restore()
 }
 function factoryWall(side: boolean) {
@@ -142,16 +88,7 @@ function factoryWall(side: boolean) {
     c.fillStyle = bloom
     c.fillRect(x - 50, 145, 470, 475)
   }
-  if (side) {
-    mural(c, 606, 629, 'GO!', 1)
-    mural(c, 1442, 634, 'SK8', 0)
-    for (const x of [45, 876, 1710]) {
-      full('#171a26', x, 570, 275, 124)
-      stencil(c, 'SK8FINITY', x + 138, 659, 72, '#c3fa39', 233)
-    }
-  } else {
-    mural(c, 610, 632, 'SK8', 0)
-    mural(c, 1440, 632, 'GRND', 1)
+  if (!side) {
     for (const x of [82, 1726]) {
       full('#181a26', x, 529, 229, 239)
       full('#495369', x + 12, 545, 205, 223)
@@ -248,7 +185,64 @@ function panel(g: T.Group, map: T.Texture, w: number, h: number) {
   g.add(plane)
   return plane
 }
-export function warehouse(park: Park) {
+
+// Use the wall dimensions so resizing the park never stretches a sleeve.
+export function posterLayout(x: number, y: number, h: number) {
+  const layout = []
+  const r = random(8051)
+  for (let wall = 0; wall < 4; wall++) {
+    const side = wall % 2 === 1
+    const longWall = side ? y > x : x >= y
+    const pitch = 0.4 * (side ? y : x)
+    // Front and back have exits and a loading door. Only the sides have five free bays.
+    for (const bay of side ? [-2, -1, 0, 1, 2] : [-1, 1]) {
+      // Pair up three of the wider bays to fit the whole FM collection.
+      const pair = longWall && Math.abs(bay) === 1 && (wall < 2 || bay < 0)
+      const spacing = 1.1 // Leave room for the tilted corners.
+      const width = Math.min(h * 0.213, (pitch - h * 0.06) / (pair ? 1 + spacing : 1))
+      for (const offset of pair ? [-spacing / 2, spacing / 2] : [0]) {
+        layout.push({
+          wall,
+          centerX: bay * pitch + offset * width,
+          centerZ: h * (0.164 + r() * 0.012),
+          width,
+          tilt: (r() - 0.5) * 0.15,
+        })
+      }
+    }
+  }
+  return layout
+}
+
+function flyer(sheet: HTMLImageElement, index: number) {
+  const song = record.find((song) => song.cover === covers[index])
+  const c = canvas(304, 380)
+  const ink = '#191622'
+  const paper = ['#ffe66e', '#fff1cc', '#ff815e', '#7ce2ce', '#ffc6d7'][index % 5]
+  const r = random(78 + index * 13)
+  // Black ink, coloured stock and a full, uncropped sleeve between the type bands.
+  fill(c, '#130f1b', 16, 16, 280, 358)
+  fill(c, paper, 12, 12, 280, 358)
+  if (song) stencil(c, song.artist.toUpperCase(), 152, 61, 52, ink, 262)
+  fill(c, ink, 22, 68, 260, 260)
+  c.drawImage(sheet, (index % 4) * 256, Math.floor(index / 4) * 256, 256, 256, 24, 70, 256, 256)
+  if (song) stencil(c, song.album.toUpperCase(), 152, 358, 29, ink, 254)
+  // A fold, a little missing ink and two strips of old masking tape.
+  fill(c, '#260e241c', 12, 185, 280, 4)
+  fill(c, '#fff8d933', 12, 189, 280, 2)
+  for (let i = 0; i < 750; i++)
+    fill(c, i % 2 ? '#170f232a' : '#fff6dc40', 12 + r() * 278, 12 + r() * 356, 1 + r() * 2, 1)
+  for (const side of [-1, 1]) {
+    c.save()
+    c.translate(152 + side * 128, 19)
+    c.rotate(side * (0.38 + r() * 0.36))
+    fill(c, '#dac59dd9', -25, -7, 50, 14)
+    c.restore()
+  }
+  return texture(c, true)
+}
+
+export function warehouse(park: Park, invalidate: () => void) {
   const root = new T.Group()
   const scale = Math.max(0.68, park.cols / 16, park.rows / 12)
   const x = park.cols * 21 + 172 * scale,
@@ -304,7 +298,10 @@ export function warehouse(park: Park) {
         '#fff3c9',
       )
     }
-    // Low stacks of shipping crates stay clear of the print footprint.
+    root.add(wall)
+    walls.push(wall)
+    // Stack crates by the doors so none of the side-wall sleeves are hidden.
+    if (i % 2) continue
     for (const [u, v] of [
       [-0.8, 1],
       [-0.702, 1],
@@ -328,9 +325,23 @@ export function warehouse(park: Park) {
           '#513a37',
         )
     }
-    root.add(wall)
-    walls.push(wall)
   }
+  // One local sheet of FM covers. A late decode mustn't add meshes to a retired scene.
+  const sheet = new Image()
+  const cancel = () => (sheet.onload = null)
+  root.addEventListener('removed', cancel)
+  sheet.onload = () => {
+    root.removeEventListener('removed', cancel)
+    posterLayout(x, y, h).forEach(({ wall, centerX, centerZ, width, tilt }, index) => {
+      const poster = panel(walls[wall], flyer(sheet, index), width, width * 1.25)
+      poster.material.alphaTest = 0.4
+      poster.position.set(centerX, -scale, centerZ - 16)
+      poster.rotation.x = Math.PI / 2
+      poster.rotateZ(tilt)
+    })
+    invalidate()
+  }
+  sheet.src = new URL('./assets/warehouse-covers.webp', import.meta.url).href
   for (let i = 0; i < 5; i++) {
     const v = y * (i - 2) * 0.44
     for (const z of [h - 24, h - 71 * scale]) beam(roof, [-x, v, z], [x, v, z], 8 * scale, '#1a1c2a')

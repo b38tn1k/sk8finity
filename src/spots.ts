@@ -10,7 +10,7 @@ import type { Park, Sky } from './model'
 type Outdoor = keyof typeof groundRows
 type Pixel = [number, number]
 
-// Only this scene fetches a pre-rendered image. Keep the dome and the ground
+// Only this sky uses a pre-rendered panorama. Keep the dome and the ground
 // on the same texture uniform, including while the image is decoding.
 function dreamSky(invalidate: () => void) {
   const swatch = canvas(1, 1)
@@ -554,7 +554,7 @@ export function spot(park: Park, invalidate: () => void) {
     root = new T.Group()
   const [fill, key, intensity, front] = lighting[sky]
   const lights = { fill, key, intensity, front }
-  if (sky === 'Warehouse') return { ...warehouse(park), lights }
+  if (sky === 'Warehouse') return { ...warehouse(park, invalidate), lights }
   if (sky === 'Area 51') return { ...hangar(park), lights }
   const bg = outdoors(sky, invalidate)
   const set = court(park, sky)
