@@ -104,6 +104,7 @@ export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text:
   }
   if (options.threeMF) {
     const models = needed.map((p) => files[stlName(p)])
+    const names = needed.map((p) => p.name)
     const beds = pack(needed, options.bed, options.depth ?? options.bed)
     if (beds.flat().length !== quantity(needed)) throw Error('Some parts exceed the bed.')
     beds.forEach((items, i) => {
@@ -112,6 +113,7 @@ export function makeKit(api: ManifoldToplevel, job: PrintJob, progress = (_text:
         items,
         models,
         options.margin ?? 0,
+        names,
       )
     })
   }

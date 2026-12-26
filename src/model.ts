@@ -40,6 +40,7 @@ const retiredSkies = new Map<string, Sky>([
   ['Midnight', 'Warehouse'],
   ['Daybreak', 'Schoolyard'],
 ])
+export const rampLabels = { flow: 'Flow', vert: 'Vert' }
 export type Piece = {
   id: string
   kind: Kind
@@ -51,13 +52,12 @@ export type Piece = {
   height: number
   steps: number
   handrail?: boolean
+  rampProfile?: keyof typeof rampLabels
   coping: boolean
   color: number
 }
 export type Park = { version: 1; name: string; cols: number; rows: number; sky: Sky; pieces: Piece[] }
-// Record the ramp shape for later print comparisons. Opening a park for
-// editing always uses the current geometry.
-export const parkJSON = (park: Park) => JSON.stringify({ ...park, rampProfile: 'classic' }, null, 2)
+export const parkJSON = (park: Park) => JSON.stringify(park, null, 2)
 export type Mode = 'orbit' | 'fly' | 'top'
 const defaults: Record<Kind, number[]> = {
   quarter: [4, 4, 84, 0],
@@ -92,6 +92,7 @@ export function create(kind: Kind, x = 0, y = 0, turn = 0, changes: Partial<Piec
     color,
     steps: 4,
     coping: false,
+    ...(hasCoping(kind) && { rampProfile: 'flow' }),
     ...changes,
   }
 }
@@ -204,7 +205,10 @@ function matchesLayout(park: Park, preset: Park) {
     park.pieces.every((piece, i) =>
       Object.entries(piece).every(
         ([key, value]) =>
-          key === 'id' || (key === 'coping' && originalRim) || value === preset.pieces[i][key as keyof Piece],
+          key === 'id' ||
+          key === 'rampProfile' ||
+          (key === 'coping' && originalRim) ||
+          value === preset.pieces[i][key as keyof Piece],
       ),
     )
   )
@@ -356,6 +360,30 @@ export function profile(p: Piece, N = 48): Point[] {
     h = p.height
   const deck = Math.min(42, l / 4)
   if (hasCoping(p.kind)) {
+    if (p.rampProfile === 'flow') {
+      // Tangent arcs roll the deck into the transition. Aim for a 100 mm
+      // riding radius and 6 mm of flat at the toe, leaving room for coping.
+      const crest = 2
+      const target = Math.max(100 + crest, h)
+      const minDeck = 3.5
+      const minToe = 0.5
+      const run = clamp(Math.sqrt(h * (2 * target - h)), l - 2 * deck, l - minDeck - minToe)
+      const start = clamp(l - run - 6, minDeck, deck)
+      const radius = (run * run + h * h) / (2 * h) - crest
+      const angle = 2 * Math.atan(h / run)
+      const steps = Math.ceil((angle * 16) / Math.PI)
+      const points: Point[] = [[0, h]]
+      for (let i = 0; i < steps; i++) {
+        const a = (i * angle) / steps
+        points.push([start + crest * Math.sin(a), h - crest * (1 - Math.cos(a))])
+      }
+      for (let i = 0; i <= N; i++) {
+        const a = ((N - i) * angle) / N
+        points.push([start + run - radius * Math.sin(a), radius * (1 - Math.cos(a))])
+      }
+      points.push([l, 0])
+      return points
+    }
     // The original quarter ellipse meets the deck vertically. Keep its
     // edge sharp for slides, independent of the optional strip on top.
     const run = l - 2 * deck
@@ -408,12 +436,13 @@ export function feature(p: Piece) {
   return { x: 8, y: (w - width) / 2, l: l - 16, w: width, h: p.height }
 }
 export function parsePark(raw: unknown): Park {
-  const p = raw as Omit<Park, 'sky'> & { sky: string }
+  const p = raw as Omit<Park, 'sky'> & { sky: string; rampProfile?: string }
   const sky = retiredSkies.get(p?.sky) ?? skies.find((name) => name === p?.sky)
   const int = (x: number, a: number, b: number) => Number.isInteger(x) && x >= a && x <= b
   if (
     !p ||
     p.version !== 1 ||
+    (p.rampProfile !== undefined && !['smooth', 'classic', 'round-coping'].includes(p.rampProfile)) ||
     typeof p.name !== 'string' ||
     !sky ||
     !Array.isArray(p.pieces) ||
@@ -446,6 +475,8 @@ export function parsePark(raw: unknown): Park {
       !int(q.color, 0, palette.length - 1) ||
       typeof q.coping !== 'boolean' ||
       (!hasCoping(q.kind) && q.coping) ||
+      (q.rampProfile !== undefined &&
+        (!hasCoping(q.kind) || (q.rampProfile !== 'flow' && q.rampProfile !== 'vert'))) ||
       (q.handrail !== undefined && (q.kind !== 'stairs' || typeof q.handrail !== 'boolean')) ||
       !int(q.steps, 2, 8) ||
       !int(q.height, q.kind === 'flat' ? 0 : 7, limit(q)) ||
@@ -456,6 +487,9 @@ export function parsePark(raw: unknown): Park {
       throw Error('Invalid or overlapping park pieces')
     const { kind, id, x, y, turn, length, width, color, coping, steps, height } = q
     const piece: Piece = { kind, id, x, y, turn, length, width, color, coping, steps, height }
+    // Older files used one curve for the whole park. Untagged files and
+    // the previous editor's autosaves used the original steep transition.
+    if (hasCoping(kind)) piece.rampProfile = q.rampProfile ?? (p.rampProfile === 'smooth' ? 'flow' : 'vert')
     if (q.handrail !== undefined) piece.handrail = q.handrail
     park.pieces.push(piece)
   }

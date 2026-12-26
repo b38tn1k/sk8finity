@@ -66,7 +66,7 @@ import {
   palette,
   kinds,
   create,
-  hasCoping,
+  rampLabels,
   isSquare,
   fits,
   span,
@@ -905,15 +905,48 @@ function App() {
                   {p.handrail && <div className="subline">{p.steps + 1} posts · 2 STLs · Print rail flat</div>}
                 </>
               )}
-              {hasCoping(p.kind) && (
-                <label className="switch">
-                  Coping (+0.2 mm)
-                  <input
-                    type="checkbox"
-                    checked={p.coping}
-                    onChange={() => edit({ coping: !p.coping })}
-                  />
-                </label>
+              {p.rampProfile && (
+                <>
+                  <div className="profile-row">
+                    <h4 id="profile-label">Profile</h4>
+                    <div
+                      className="segment dark"
+                      role="group"
+                      aria-labelledby="profile-label"
+                      aria-describedby="profile-hint"
+                    >
+                      {(['flow', 'vert'] as const).map((shape) => (
+                        <button
+                          key={shape}
+                          aria-pressed={p.rampProfile === shape}
+                          onClick={() => p.rampProfile !== shape && edit({ rampProfile: shape })}
+                        >
+                          <svg
+                            viewBox="0 0 20 18"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            aria-hidden="true"
+                          >
+                            <path d={shape === 'flow' ? 'M1 4h2c4 0 4 11 16 11' : 'M1 2h5c0 8 4 13 13 13'} />
+                          </svg>
+                          {rampLabels[shape]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p id="profile-hint">
+                    Flow is gentler to ride up and down. Vert has a steeper edge for grinds.
+                  </p>
+                  <label className="switch">
+                    Coping (+0.2 mm)
+                    <input
+                      type="checkbox"
+                      checked={p.coping}
+                      onChange={() => edit({ coping: !p.coping })}
+                    />
+                  </label>
+                </>
               )}
               <div className="rule" />
               <h4>

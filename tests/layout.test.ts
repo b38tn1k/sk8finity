@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {
   create,
   parsePark,
+  parkJSON,
+  restorePark,
+  hasCoping,
   presets,
   starter,
   bowl,
@@ -20,9 +23,29 @@ test('all preset files round-trip and fit', () => {
   for (const [, preset] of presets) {
     const park = preset()
     assert.deepEqual(parsePark(JSON.parse(JSON.stringify(park))), park)
-    for (const p of park.pieces) assert.ok(fits(park, p))
+    for (const p of park.pieces) {
+      assert.ok(fits(park, p))
+      assert.equal(p.rampProfile, hasCoping(p.kind) ? 'flow' : undefined)
+    }
   }
 })
+test('per-piece profiles survive saves, autosaves and older park imports', () => {
+  const park = everything()
+  park.pieces[0].rampProfile = 'vert'
+  park.pieces[1].coping = true
+  assert.deepEqual(parsePark(JSON.parse(parkJSON(park))), park)
+  assert.deepEqual(restorePark({ ...park, editorRevision: 2 }), park)
+  const old = { ...park, pieces: park.pieces.map(({ rampProfile, ...piece }) => piece) }
+  for (const rampProfile of [undefined, 'classic', 'smooth', 'round-coping']) {
+    const restored = restorePark({ ...old, rampProfile })
+    for (const p of restored.pieces.filter((p) => hasCoping(p.kind)))
+      assert.equal(p.rampProfile, rampProfile === 'smooth' ? 'flow' : 'vert')
+    assert.equal(restored.pieces[1].coping, true)
+  }
+  assert.throws(() => parsePark({ ...old, rampProfile: 'unknown' }))
+  assert.throws(() => parsePark({ ...park, pieces: [{ ...create('bank'), rampProfile: 'vert' }] }))
+})
+
 test('rejects overlaps, invalid numbers and unusable profiles', () => {
   const p = starter()
   assert.throws(() => parsePark({ ...p, pieces: [...p.pieces, create('corner')] }))
@@ -33,6 +56,8 @@ test('rejects overlaps, invalid numbers and unusable profiles', () => {
     { turn: 4 },
     { x: NaN },
     { height: 54 },
+    { rampProfile: 'bad' },
+    { rampProfile: null },
     { id: null },
     { kind: 'unknown' },
   ]) {
@@ -146,8 +171,8 @@ test('One with everything places every model and fits a 220 mm printer', () => {
   assert.deepEqual(
     corners.map((p) => [p.name, p.count]),
     [
-      ['corner-3x3-63mm', 1],
-      ['outer-3x3-63mm', 2],
+      ['corner-3x3-63mm-flow', 1],
+      ['outer-3x3-63mm-flow', 2],
     ],
   )
 })

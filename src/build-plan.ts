@@ -1,5 +1,5 @@
-import { hasCoping, parsePark, type Park } from './model'
-import { printPlan, type Part, type PlanOptions, type RampProfile } from './print-plan'
+import { parsePark, type Park } from './model'
+import { printPlan, type Part, type PlanOptions } from './print-plan'
 import { fits, clearances } from './printers'
 
 type Item = Pick<Part, 'name' | 'count'>
@@ -10,7 +10,7 @@ export type Manifest = {
   options?: PlanOptions
   parts: Item[]
 }
-export type Previous = Manifest | (Park & { rampProfile?: RampProfile })
+export type Previous = Manifest | (Park & { roundCoping?: boolean })
 export const lastKitKey = 'sk8finity.last-kit.v1'
 export const quantity = (parts: Item[]) => parts.reduce((sum, part) => sum + part.count, 0)
 
@@ -18,6 +18,14 @@ export const quantity = (parts: Item[]) => parts.reduce((sum, part) => sum + par
 // through 90° if the printer bed changed from landscape to portrait.
 function turnedPanel(name: string) {
   return name.replace(/^(flat|baseplate)-(\d+)x(\d+)/, '$1-$3x$2')
+}
+
+// Match earlier STLs by shape, retaining any coping and foot-fit suffixes.
+function inventoryName(name: string) {
+  if (!/^(quarter|corner|outer)-/.test(name)) return name
+  return name.replace(/mm(?:-(smooth|flow|vert))?/, (_, shape) =>
+    shape === 'smooth' || shape === 'flow' ? 'mm-flow' : 'mm-vert',
+  )
 }
 
 export function buildPlan(park: Park, options: PlanOptions, previous?: Previous) {
@@ -33,8 +41,12 @@ export function buildPlan(park: Park, options: PlanOptions, previous?: Previous)
     reused: Part[] = []
   const stock = new Map<string, Item>()
   if (previous && !options.selected) {
-    const inventory = 'parts' in previous ? previous.parts : printPlan(previous, options, previous.rampProfile)
-    for (const { name, count } of inventory) stock.set(name, { name, count })
+    const inventory = 'parts' in previous ? previous.parts : printPlan(previous, options)
+    const round = 'roundCoping' in previous && previous.roundCoping
+    for (const item of inventory) {
+      const name = inventoryName(round ? item.name.replace('-coping-0.2mm', '-coping') : item.name)
+      stock.set(name, { name, count: item.count + (stock.get(name)?.count ?? 0) })
+    }
   }
   for (const part of all) {
     let used = 0
@@ -90,11 +102,12 @@ export function parsePrevious(raw: unknown): Previous {
   const input = raw as Manifest
   if (input?.format === 'sk8finity-kit') return validate(input)
   const park = parsePark(raw)
-  if (!park.pieces.some((p) => hasCoping(p.kind))) return park
-  const { rampProfile = 'round-coping' } = raw as { rampProfile?: string }
-  if (rampProfile !== 'smooth' && rampProfile !== 'classic' && rampProfile !== 'round-coping')
-    throw Error('Unknown ramp profile')
-  return { ...park, rampProfile }
+  // The earliest files predate profile tags and used a thicker, round lip.
+  const saved = raw as Park & { rampProfile?: string }
+  const round =
+    saved.rampProfile === 'round-coping' ||
+    (saved.rampProfile === undefined && !saved.pieces.some((p) => p.rampProfile))
+  return round && park.pieces.some((p) => p.coping) ? { ...park, roundCoping: true } : park
 }
 
 const maxEntry = 1024 * 1024

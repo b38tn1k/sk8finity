@@ -201,18 +201,19 @@ test('Pyramid banks meet the floor on all four sides and share a flat square dec
 test('open-bottom panel exports closed walls', () => {
   inspect(create('flat', 0, 0, 0, { length: 5, width: 4 }), true)
 })
-test('corner and straight have identical seam profiles', () => {
-  for (let length = 2; length <= 10; length++)
-    for (const height of [14, 42, 56]) {
-      const corner = create('corner', 0, 0, 0, { length, width: length, height })
-      const straight = create('quarter', 0, 0, 0, { length, width: 3, height })
-      const points = profile(corner)
-      assert.deepEqual(profile({ ...corner, kind: 'outer' }), points)
-      assert.deepEqual(points, profile(straight))
-      assert.equal(points.at(-1)![1], 0)
-      assert.equal(points[1][1], height)
-      for (let i = 1; i < points.length; i++)
-        assert.ok(points[i][0] >= points[i - 1][0] && points[i][1] <= points[i - 1][1])
+test('both profiles join at every supported length and height', () => {
+  for (const rampProfile of ['flow', 'vert'] as const)
+    for (let length = 2; length <= 10; length++) {
+      const corner = create('corner', 0, 0, 0, { length, width: length, rampProfile })
+      for (let height = 7; height <= limit(corner); height += 7) {
+        const points = profile({ ...corner, height })
+        assert.deepEqual(profile({ ...corner, height, kind: 'outer' }), points)
+        assert.deepEqual(profile({ ...corner, height, kind: 'quarter', width: 3 }), points)
+        assert.equal(points.at(-1)![1], 0)
+        assert.equal(points[1][1], height)
+        for (let i = 1; i < points.length; i++)
+          assert.ok(points[i][0] >= points[i - 1][0] && points[i][1] <= points[i - 1][1])
+      }
     }
 })
 
@@ -235,9 +236,29 @@ test('every rail length and height forms a closed solid with self-supporting fac
     }
 })
 
-test('quarter pipes and corners keep the original steep rim with no raised lip by default', () => {
+test('quarter pipes and corners default to the tested Flow curve with no raised lip', () => {
   for (const kind of ['quarter', 'corner', 'outer'] as const) {
     const piece = create(kind, 0, 0, 0, { length: 3, width: 3, height: 63 })
+    assert.equal(piece.rampProfile, 'flow')
+    assert.equal(piece.coping, false)
+    for (const samples of [22, 48]) {
+      const points = profile(piece, samples)
+      assert.deepEqual(points, profile({ ...piece, coping: true }, samples))
+      const [start, height] = points[1]
+      assert.ok(Math.abs(start - 25.25033) < 0.00001)
+      assert.equal(height, 63)
+      assert.deepEqual(points.at(-2), [119.5, 0])
+      for (const [x, z] of points.slice(1, -samples - 2))
+        assert.ok(Math.abs(Math.hypot(x - start, z - 61) - 2) < 1e-10)
+      for (const [x, z] of points.slice(-samples - 2, -1))
+        assert.ok(Math.abs(Math.hypot(x - 119.5, z - 100) - 100) < 1e-10)
+    }
+  }
+})
+
+test('Vert retains the original steep quarter ellipse with optional coping', () => {
+  for (const kind of ['quarter', 'corner', 'outer'] as const) {
+    const piece = create(kind, 0, 0, 0, { length: 3, width: 3, height: 63, rampProfile: 'vert' })
     assert.equal(piece.coping, false)
     for (const samples of [22, 48]) {
       const points = profile(piece, samples)
@@ -260,7 +281,8 @@ test('straight and curved coping stay printable at minimum and maximum rise', ()
   for (const kind of ['quarter', 'corner', 'outer'] as const)
     for (const length of [2, 5, 10]) {
       const p = create(kind, 0, 0, 0, { length, width: isSquare(kind) ? length : 1 })
-      for (const height of [7, limit(p)]) inspect({ ...p, height, coping: true })
+      for (const rampProfile of ['flow', 'vert'] as const)
+        for (const height of [7, limit(p)]) inspect({ ...p, height, rampProfile, coping: true })
     }
 })
 
@@ -282,11 +304,12 @@ test('both joining edges of each corner STL match the quarter pipe, with or with
     }
     return points
   }
-  for (const coping of [true, false]) {
-    const dims = { length: 3, width: 3, height: 63, coping }
-    const straight = edge(create('quarter', 0, 0, 0, dims), 1)
-    assert.ok(straight.size >= 51)
-    for (const kind of ['outer', 'corner'] as const)
-      for (const axis of [0, 1]) assert.deepEqual(edge(create(kind, 0, 0, 0, dims), axis), straight)
-  }
+  for (const rampProfile of ['flow', 'vert'] as const)
+    for (const coping of [true, false]) {
+      const dims = { length: 3, width: 3, height: 63, coping, rampProfile }
+      const straight = edge(create('quarter', 0, 0, 0, dims), 1)
+      assert.ok(straight.size >= 51)
+      for (const kind of ['outer', 'corner'] as const)
+        for (const axis of [0, 1]) assert.deepEqual(edge(create(kind, 0, 0, 0, dims), axis), straight)
+    }
 })

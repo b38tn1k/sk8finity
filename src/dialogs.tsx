@@ -14,7 +14,7 @@ import {
   FolderOpen,
   History,
 } from 'lucide-react'
-import { names, type Park, type Piece } from './model'
+import { names, rampLabels, type Park, type Piece } from './model'
 import { preferences, valid, storageKey, printers, fits, clearances } from './printers'
 import { pack } from './print-beds'
 import { capacity, footprint, oversize } from './print-plan'
@@ -425,7 +425,8 @@ export function PrintDialog({ park, piece, close }: { park: Park; piece?: Piece;
                         ? 'Baseplate'
                         : p.piece.handrail
                           ? 'Stairs + sockets'
-                          : names[p.piece.kind]}{' '}
+                          : names[p.piece.kind]}
+                    {p.piece.rampProfile && ' · ' + rampLabels[p.piece.rampProfile]}{' '}
                     <small>
                       {p.accessory
                         ? footprint(p)
@@ -553,9 +554,9 @@ export function HelpDialog({ close }: { close: () => void }) {
         the previous park.
       </p>
       <p>
-        Use Bowl corner for an inside bend and Outer corner to wrap around a platform. Match the length,
-        height and coping to the adjoining quarter pipes. The steep rim has no lip by default. Coping adds
-        a 0.2 mm strip on the deck.
+        Use Bowl corner for an inside bend and Outer corner to wrap around a platform. Choose Flow for
+        smooth runs or Vert for a steep edge to grind. Match the profile, length, height and coping on
+        adjoining pieces. Optional coping adds a 0.2 mm strip on the deck.
       </p>
       <p>
         Use the Funbox for a straight run over two ramps. The Pyramid has four banks and a flat top, so you

@@ -101,10 +101,10 @@ test('kit → update → layout reuses actual quantities and packs only the diff
   const files = unzipSync(update.data)
   assert.deepEqual(
     Object.keys(files).filter((n) => n.endsWith('.stl')),
-    ['quarter-4x4-84mm-qty1.stl'],
+    ['quarter-4x4-84mm-flow-qty1.stl'],
   )
   assert.match(strFromU8(files['print-list.csv']), /\n1,.*-qty1.stl,1,8 0 180$/)
-  assert.match(strFromU8(files['reuse-list.csv']), /\n2,quarter-4x4-84mm,1,0 0 0$/)
+  assert.match(strFromU8(files['reuse-list.csv']), /\n2,quarter-4x4-84mm-flow,1,0 0 0$/)
   assert.match(strFromU8(files['assembly.svg']), /#d4d4db/)
   const model = unzipSync(files['beds/bed-001.3mf'])
   assert.equal(strFromU8(model['3D/3dmodel.model']).match(/<item /g)?.length, 1)
@@ -172,20 +172,24 @@ test('rail fit follows the selected part and excludes reused handrails and stand
 })
 
 test('both generations of older print lists and plain park JSON can be compared locally', async () => {
+  const steep = mini()
+  for (const piece of steep.pieces) piece.rampProfile = 'vert'
   for (const csv of [
     'map_id,file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\n1,quarter-4x4-84mm-coping-qty2.stl,2,0 0 0 | 8 0 180',
     'file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\nquarter-4x4-84mm-coping.stl,2,0 0 0 | 8 0 180',
     'file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\nquarter-4x4-84mm-smooth.stl,2,0 0 0 | 8 0 180',
   ]) {
     const baseline = await readPrevious(asZip(zipSync({ 'print-list.csv': strToU8(csv) })))
-    const plan = buildPlan(mini(), options, baseline)
+    const plan = buildPlan(steep, options, baseline)
     assert.equal(quantity(plan.reused), 0)
     assert.equal(quantity(plan.spare), 2)
     assert.equal(quantity(plan.needed), 2)
+    assert.equal(quantity(buildPlan(mini(), options, baseline).reused), csv.includes('smooth') ? 2 : 0)
   }
   const csv = 'file,quantity,grid_positions_x_y_rotation_degrees_from_bottom_left\nquarter-4x4-84mm.stl,2,0 0 0 | 8 0 180'
   const plain = await readPrevious(asZip(zipSync({ 'print-list.csv': strToU8(csv) })))
-  assert.equal(quantity(buildPlan(mini(), options, plain).reused), 2)
+  assert.equal(quantity(buildPlan(steep, options, plain).reused), 2)
+  assert.equal(quantity(buildPlan(mini(), options, plain).reused), 0)
   const previous = await readPrevious(new File([parkJSON(mini())], 'mini.sk8.json'))
   assert.equal(quantity(buildPlan(mini(), { ...options, clearance: fits.Loose }, previous).reused), 2)
   for (const bad of [
@@ -204,18 +208,43 @@ test('both generations of older print lists and plain park JSON can be compared 
 
 test('park comparisons reuse original bare rims and distinguish both later ramp profiles', async () => {
   const layout = mini()
+  for (const piece of layout.pieces) piece.rampProfile = 'vert'
   layout.pieces[0].coping = true
+  const old = { ...layout, pieces: layout.pieces.map(({ rampProfile, ...piece }) => piece) }
   for (const [json, needed] of [
-    [JSON.stringify(layout), 1],
-    [JSON.stringify({ ...layout, rampProfile: 'smooth' }), 2],
+    [JSON.stringify(old), 1],
+    [JSON.stringify({ ...old, rampProfile: 'smooth' }), 2],
+    [JSON.stringify({ ...old, rampProfile: 'classic' }), 0],
     [parkJSON(layout), 0],
   ] as const) {
     const previous = await readPrevious(new File([json], 'ramp.sk8.json'))
     const plan = buildPlan(layout, options, previous)
     assert.equal(quantity(plan.needed), needed)
     assert.equal(quantity(plan.reused), 2 - needed)
-    if (needed === 1) assert.equal(plan.needed[0].name, 'quarter-4x4-84mm-coping-0.2mm')
+    if (needed === 1) assert.equal(plan.needed[0].name, 'quarter-4x4-84mm-vert-coping-0.2mm')
   }
+})
+
+test('Flow and Vert get distinct models, and switching one ramp reprints only that copy', async () => {
+  const layout = mini()
+  const previous = buildPlan(layout, options).manifest
+  layout.pieces[1].rampProfile = 'vert'
+  const job = makeKit(api, { park: layout, options: { ...options, bed: 350, threeMF: true } })
+  const files = unzipSync(job.data)
+  assert.deepEqual(parsePark(JSON.parse(strFromU8(files['park.sk8.json']))), layout)
+  const bed = strFromU8(unzipSync(files['beds/bed-001.3mf'])['3D/3dmodel.model'])
+  for (const piece of layout.pieces) {
+    const name = 'quarter-4x4-84mm-' + piece.rampProfile
+    assert.ok(bed.includes(name))
+    const single = makeKit(api, { park: layout, options: { ...options, selected: piece.id } })
+    assert.equal(single.name, name + '.stl')
+    assert.deepEqual(files[name + '-qty1.stl'], single.data)
+  }
+  assert.notDeepEqual(files['quarter-4x4-84mm-flow-qty1.stl'], files['quarter-4x4-84mm-vert-qty1.stl'])
+  const plan = buildPlan(layout, options, previous)
+  assert.deepEqual(plan.needed.map(stlName), ['quarter-4x4-84mm-vert-qty1.stl'])
+  assert.deepEqual(plan.reused.map(stlName), ['quarter-4x4-84mm-flow-qty1.stl'])
+  assert.equal(quantity(buildPlan(layout, options, await readPrevious(asZip(job.data))).needed), 0)
 })
 
 test('older kits with both orientations of a panel count all copies', async () => {
